@@ -40,6 +40,7 @@ _SETTINGS_DEFAULTS = {
     "media_controls": True,
     "launch_at_login": False,
     "floating_transparent": False,
+    "animations": True,
 }
 
 
@@ -1412,6 +1413,9 @@ class LyricsWindow:
         self.floating_transparent = tk.BooleanVar(
             master=self.root, value=self.settings["floating_transparent"],
         )
+        self.animations_enabled = tk.BooleanVar(
+            master=self.root, value=self.settings["animations"],
+        )
         self.settings_open = False
         self.settings_animation_job = None
         self.overlay = None
@@ -1582,9 +1586,15 @@ class LyricsWindow:
             "Csak a borító és az árnyékos szöveg látszik.",
             self.floating_transparent, self._toggle_floating_transparency,
         )
+        self._add_setting_row(
+            self.settings_body, "Finom animációk",
+            "Sorváltáskor és a kezelőfelületen animációkat használ.",
+            self.animations_enabled, self._toggle_animations,
+        )
         self.keep_open.trace_add("write", self._refresh_setting_checks)
         self.media_controls.trace_add("write", self._refresh_setting_checks)
         self.floating_transparent.trace_add("write", self._refresh_setting_checks)
+        self.animations_enabled.trace_add("write", self._refresh_setting_checks)
         self.startup_setting.trace_add("write", self._refresh_setting_checks)
 
         self.header = tk.Frame(self.outer, bg=c["background"])
@@ -1846,6 +1856,7 @@ class LyricsWindow:
         self.settings["keep_open"] = self.keep_open.get()
         self.settings["media_controls"] = self.media_controls.get()
         self.settings["floating_transparent"] = self.floating_transparent.get()
+        self.settings["animations"] = self.animations_enabled.get()
         try:
             save_settings(self.settings)
         except OSError:
@@ -1960,6 +1971,9 @@ class LyricsWindow:
         self._persist_settings()
         if self.overlay is not None:
             self.overlay.set_transparent(self.floating_transparent.get())
+
+    def _toggle_animations(self):
+        self._persist_settings()
 
     def open_floating(self):
         if getattr(self, "overlay", None) is not None:
@@ -2341,6 +2355,7 @@ class LyricsWindow:
         self._set_action_buttons(False)
 
     def _render_current_line(self, active_index, animate=False, direction=1):
+        animate = animate and self.animations_enabled.get()
         for job in self.animation_jobs:
             try:
                 self.root.after_cancel(job)
@@ -2675,6 +2690,7 @@ class FloatingLyricsOverlay:
             self.canvas.create_text(x, y, fill=fill, **options)
 
     def _draw(self, animate_lyrics=False):
+        animate_lyrics = animate_lyrics and self.owner.animations_enabled.get()
         width = 430 if self.expanded else 390
         height = 276 if self.expanded else 88
         try:
