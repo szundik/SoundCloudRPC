@@ -1,0 +1,180 @@
+import os
+import sys
+
+# PyInstaller windowed builds do not provide console streams.  Keep the
+# diagnostic prints harmless so the tray application can continue starting.
+for _name in ("stdout", "stderr"):
+    if getattr(sys, _name, None) is None:
+        setattr(sys, _name, open(os.devnull, "w", encoding="utf-8"))
+
+# Windowed PyInstaller builds may still expose a cp1252-backed stream.
+# Keep decorative Unicode log prefixes from terminating startup on Windows.
+for _stream in (sys.stdout, sys.stderr):
+    if _stream is not None and hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(errors="backslashreplace")
+        except (OSError, ValueError):
+            pass
+
+from bridge_server import start_bridge_server
+import asyncio
+import traceback
+
+from discord_rpc import discord_rpc
+from media import get_current_song
+from models import Song
+from notifier import notify
+from notifier import open_lyrics
+from tray import SoundCloudTray
+from lyrics import (
+    get_lyrics,
+    load_lyrics_cache,
+    mark_lyrics_cache_pending,
+    save_artwork_cache,
+    save_lyrics_cache,
+)
+
+
+POLL_INTERVAL = 1.0
+
+
+async def send_notification(song: Song) -> None:
+    """
+    Külön szálon futtatja a Windows értesítést,
+    így nem állítja meg a Discord RPC-t.
+    """
+    try:
+        await asyncio.to_thread(notify, song)
+    except Exception as error:
+        print(f"⚠️ Értesítési hiba: {error}")
+
+
+async def prefetch_lyrics(song: Song) -> None:
+    """A számváltás után háttérben megkeresi és helyben cache-eli a lyrics-et."""
+    try:
+        result = await asyncio.to_thread(
+            get_lyrics,
+            song.artist,
+            song.title,
+            False,
+        )
+        save_lyrics_cache(song.artist, song.title, result)
+        state = "előtöltve" if result else "nem található"
+        print(f"🎤 Lyrics {state}: {song.display_name}")
+    except Exception as error:
+        print(f"⚠️ Lyrics előtöltési hiba: {error}")
+
+
+start_bridge_server()
+async def main() -> None:
+    print("🎵 SoundCloud RPC elindult...")
+    print("🔎 Várakozás Firefox médiára...\n")
+
+    last_song_id: tuple[str, str] | None = None
+    last_presence_state: tuple[str, str, bool, str] | None = None
+    had_media = False
+
+    # Megtartjuk a háttérben futó notification taskokat.
+    notification_tasks: set[asyncio.Task] = set()
+    lyrics_tasks: set[asyncio.Task] = set()
+    tray = SoundCloudTray(open_lyrics)
+
+    # Első Discord-csatlakozási kísérlet.
+    await discord_rpc.connect()
+
+    try:
+        while True:
+            try:
+                song = await get_current_song()
+
+                # Nincs aktív média.
+                if song is None:
+                    if had_media:
+                        print("⏹️ Nincs aktív média, Discord RPC törölve.")
+                        await discord_rpc.clear()
+                        tray.hide()
+
+                        had_media = False
+                        last_presence_state = None
+
+                    await asyncio.sleep(POLL_INTERVAL)
+                    continue
+
+                had_media = True
+                tray.update(song)
+
+                song_id = song.id()
+
+                # Ebben a play/pause állapot is benne van,
+                # ezért pause esetén is frissül a Discord.
+                presence_state = (
+                    song.title,
+                    song.artist,
+                    song.playing,
+                    song.album,
+                )
+
+                # Csak valóban új számnál küldünk Windows értesítést.
+                if song_id != last_song_id:
+                    print(f"🎵 Új szám: {song.display_name}")
+
+                    await asyncio.to_thread(
+                        save_artwork_cache,
+                        song.artist,
+                        song.title,
+                        song.cover_path,
+                    )
+
+                    cached, _cached_result = load_lyrics_cache(
+                        song.artist,
+                        song.title,
+                    )
+                    if not cached:
+                        mark_lyrics_cache_pending(song.artist, song.title)
+                        lyrics_task = asyncio.create_task(prefetch_lyrics(song))
+                        lyrics_tasks.add(lyrics_task)
+                        lyrics_task.add_done_callback(lyrics_tasks.discard)
+
+                    task = asyncio.create_task(
+                        send_notification(song)
+                    )
+
+                    notification_tasks.add(task)
+                    task.add_done_callback(notification_tasks.discard)
+
+                    last_song_id = song_id
+
+                # Új számnál vagy play/pause váltásnál frissítjük a Discordot.
+                if presence_state != last_presence_state:
+                    status = "▶️ Playing" if song.playing else "⏸️ Paused"
+
+                    print(f"🎮 Discord: {status}")
+                    await discord_rpc.update(song)
+
+                    last_presence_state = presence_state
+
+                await asyncio.sleep(POLL_INTERVAL)
+
+            except asyncio.CancelledError:
+                raise
+
+            except Exception:
+                print("❌ Hiba történt a fő ciklusban:")
+                traceback.print_exc()
+                await asyncio.sleep(2)
+
+    finally:
+        print("\n🧹 Discord RPC törlése...")
+
+        try:
+            await discord_rpc.clear()
+        except Exception as error:
+            print(f"⚠️ RPC törlési hiba: {error}")
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        print("\n👋 SoundCloud RPC leállítva.")
+
