@@ -19,6 +19,12 @@ import threading
 import time
 import queue
 
+# PyInstaller windowed builds have no console streams.  Keep startup logging
+# harmless when Lyrics.exe is launched without command-line arguments.
+for _name in ("stdout", "stderr"):
+    if getattr(sys, _name, None) is None:
+        setattr(sys, _name, open(os.devnull, "w", encoding="utf-8"))
+
 import requests
 from PIL import Image, ImageDraw, ImageOps, ImageTk
 
