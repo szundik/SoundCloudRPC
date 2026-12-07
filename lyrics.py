@@ -2625,10 +2625,21 @@ class LyricsWindow:
                     overlay_lines, active_slot, self.colors, ratio,
                 )
             if self.fullscreen_view is not None:
+                fullscreen_lines = []
+                fullscreen_active_slot = 0
+                if self.mode == "synced" and self.lyric_lines:
+                    active = self.last_line if self.last_line is not None else 0
+                    start = max(0, min(active - 2, len(self.lyric_lines) - 5))
+                    fullscreen_lines = self.lyric_lines[start:start + 5]
+                    fullscreen_active_slot = max(0, active - start)
+                elif self.mode == "plain":
+                    fullscreen_lines = self.plain_text.get(
+                        "1.0", "end-1c",
+                    ).splitlines()[:5]
                 self.fullscreen_view.update_track(
                     self.title, self.artist, self.artwork,
                     position, duration, remaining, ratio, playing,
-                    self.colors,
+                    self.colors, fullscreen_lines, fullscreen_active_slot,
                 )
 
     @staticmethod
@@ -2673,6 +2684,8 @@ class FullscreenLyricsView:
         self.progress = 0.0
         self.playing = False
         self.colors = owner.colors
+        self.lyrics = []
+        self.active_lyric_slot = 0
         self.artwork_key = None
         self.background_photo = None
         self.cover_photo = None
@@ -2680,10 +2693,11 @@ class FullscreenLyricsView:
         self.prepared_artwork_key = None
         self.render_key = None
         self.waveform = []
+        self.lyric_animation_jobs = []
         self._set_waveform(self.artist, self.title)
         self.update_track(
             owner.title, owner.artist, owner.artwork,
-            0.0, 0.0, 0.0, 0.0, False, owner.colors,
+            0.0, 0.0, 0.0, 0.0, False, owner.colors, [], 0,
         )
         self.window.focus_force()
 
@@ -2710,7 +2724,7 @@ class FullscreenLyricsView:
 
     def update_track(
         self, title, artist, artwork, position, duration, remaining,
-        progress, playing, colors,
+        progress, playing, colors, lyrics, active_lyric_slot,
     ):
         artwork_key = id(artwork) if artwork is not None else None
         track_key = (title, artist, artwork_key)
@@ -2727,13 +2741,22 @@ class FullscreenLyricsView:
         self.progress = min(1.0, max(0.0, float(progress or 0.0)))
         self.playing = bool(playing)
         self.colors = colors
+        previous_lyrics = self.lyrics
+        previous_active_slot = self.active_lyric_slot
+        self.lyrics = list(lyrics or [])
+        self.active_lyric_slot = max(0, int(active_lyric_slot or 0))
+        lyrics_changed = (
+            previous_lyrics != self.lyrics
+            or previous_active_slot != self.active_lyric_slot
+        )
         render_key = (
             self.title, self.artist, self.artwork_key,
             round(self.progress, 3), self.playing,
+            tuple(self.lyrics), self.active_lyric_slot,
         )
         if render_key != self.render_key:
             self.render_key = render_key
-            self._draw()
+            self._draw(animate_lyrics=lyrics_changed and bool(self.lyrics))
 
     def _prepare_images(self, width, height):
         self.image_size = (width, height)
@@ -2753,7 +2776,85 @@ class FullscreenLyricsView:
             )
         self.background_photo = ImageTk.PhotoImage(background)
 
-    def _draw(self):
+    def _draw_soundcloud_mark(self, x, center_y, color):
+        """Draw the compact SoundCloud waveform/cloud mark without an asset."""
+        heights = (8, 13, 19, 24, 28, 24, 18)
+        for index, bar_height in enumerate(heights):
+            bar_x = x + index * 4
+            self.canvas.create_rectangle(
+                bar_x, center_y + 14 - bar_height,
+                bar_x + 2, center_y + 14,
+                fill=color, outline="",
+            )
+        cloud_x = x + 28
+        self.canvas.create_oval(
+            cloud_x, center_y - 12, cloud_x + 24, center_y + 12,
+            fill=color, outline="",
+        )
+        self.canvas.create_oval(
+            cloud_x + 14, center_y - 18, cloud_x + 43, center_y + 12,
+            fill=color, outline="",
+        )
+        self.canvas.create_rectangle(
+            cloud_x + 9, center_y - 1, cloud_x + 39, center_y + 12,
+            fill=color, outline="",
+        )
+
+    def _animate_lyric_item(self, item, start_y, target_y, color, frame=0):
+        progress = min(1.0, (frame + 1) / 12)
+        eased = 1 - (1 - progress) ** 3
+        y = start_y + (target_y - start_y) * eased
+        try:
+            self.canvas.coords(item, self._lyrics_center_x, y)
+            self.canvas.itemconfigure(item, fill=color)
+            if progress < 1:
+                self.lyric_animation_jobs.append(
+                    self.window.after(
+                        16,
+                        lambda: self._animate_lyric_item(
+                            item, start_y, target_y, color, frame + 1,
+                        ),
+                    )
+                )
+        except self.tk.TclError:
+            pass
+
+    def _draw_lyrics_panel(self, width, height, animate_lyrics):
+        if not self.lyrics:
+            return
+        self._lyrics_center_x = int(width * 0.77)
+        panel_top = int(height * 0.25)
+        self.canvas.create_text(
+            self._lyrics_center_x, panel_top,
+            text="LYRICS", anchor="center", fill="#ffffff",
+            font=("Segoe UI", 10, "bold"),
+        )
+        self.canvas.create_line(
+            int(width * 0.66), panel_top + 22,
+            int(width * 0.88), panel_top + 22,
+            fill="#ffffff", width=1,
+        )
+        center_y = int(height * 0.46)
+        for slot, line in enumerate(self.lyrics[:5]):
+            active = slot == self.active_lyric_slot
+            target_y = center_y + (slot - 2) * 42
+            color = self.colors["accent"] if active else "#d2d2d6"
+            font = (
+                ("Segoe UI Semibold", 16, "bold")
+                if active else ("Segoe UI", 11)
+            )
+            start_y = target_y - 22 if animate_lyrics else target_y
+            item = self.canvas.create_text(
+                self._lyrics_center_x, start_y, text=line[:58],
+                anchor="center", fill=color, width=int(width * 0.30),
+                justify="center", font=font,
+            )
+            if animate_lyrics:
+                self._animate_lyric_item(
+                    item, start_y, target_y, color,
+                )
+
+    def _draw(self, animate_lyrics=False):
         try:
             width = max(900, self.canvas.winfo_width())
             height = max(600, self.canvas.winfo_height())
@@ -2764,6 +2865,12 @@ class FullscreenLyricsView:
             ):
                 self._prepare_images(width, height)
 
+            for job in self.lyric_animation_jobs:
+                try:
+                    self.window.after_cancel(job)
+                except Exception:
+                    pass
+            self.lyric_animation_jobs.clear()
             self.canvas.delete("all")
             self.canvas.create_image(
                 0, 0, anchor="nw", image=self.background_photo,
@@ -2776,10 +2883,11 @@ class FullscreenLyricsView:
             margin = int(width * 0.075)
             self.canvas.create_text(
                 margin, 42, text="SOUNDCLOUD", anchor="w",
-                fill="#ffffff", font=("Segoe UI", 11, "bold"),
+                fill="#ffffff", font=("Segoe UI", 18, "bold"),
             )
+            self._draw_soundcloud_mark(margin + 178, 30, "#ffffff")
             self.canvas.create_text(
-                margin, 66, text="LYRICS TV", anchor="w",
+                margin, 70, text="LYRICS TV", anchor="w",
                 fill="#ffffff", font=("Segoe UI", 8, "bold"),
             )
             self.canvas.create_text(
@@ -2790,27 +2898,12 @@ class FullscreenLyricsView:
                 "close_control", "<Button-1>", lambda _event: self.close(),
             )
 
+            has_lyrics = bool(self.lyrics)
             left_width = int(width * 0.47)
             title_y = int(height * 0.29)
-            self.canvas.create_text(
-                margin, title_y, text=self.title[:70], anchor="w",
-                fill="#ffffff", width=left_width, justify="left",
-                font=("Segoe UI Semibold", 32, "bold"),
-            )
-            self.canvas.create_text(
-                margin, title_y + 58, text=self.artist[:70], anchor="w",
-                fill="#d4d4d8", width=left_width,
-                font=("Segoe UI", 17),
-            )
-            self.canvas.create_text(
-                margin, title_y + 106, text="♪  MOST SZÓL",
-                anchor="w", fill=self.colors["accent"],
-                font=("Segoe UI", 9, "bold"),
-            )
-
-            if self.cover_photo is not None:
-                cover_size = self.cover_photo.width()
-                cover_x = int(width * 0.62)
+            cover_size = self.cover_photo.width() if self.cover_photo is not None else 0
+            if has_lyrics and self.cover_photo is not None:
+                cover_x = margin
                 cover_y = int(height * 0.19)
                 self.canvas.create_rectangle(
                     cover_x - 8, cover_y - 8,
@@ -2820,16 +2913,60 @@ class FullscreenLyricsView:
                 self.canvas.create_image(
                     cover_x, cover_y, anchor="nw", image=self.cover_photo,
                 )
+                title_x = cover_x + cover_size + 26
+                self.canvas.create_text(
+                    title_x, title_y, text=self.title[:38], anchor="w",
+                    fill="#ffffff", width=int(width * 0.22), justify="left",
+                    font=("Segoe UI Semibold", 25, "bold"),
+                )
+                self.canvas.create_text(
+                    title_x, title_y + 64, text=self.artist[:38], anchor="w",
+                    fill="#d4d4d8", width=int(width * 0.22),
+                    font=("Segoe UI", 14),
+                )
+                self.canvas.create_text(
+                    title_x, title_y + 108, text="♪  MOST SZÓL",
+                    anchor="w", fill=self.colors["accent"],
+                    font=("Segoe UI", 9, "bold"),
+                )
+                self._draw_lyrics_panel(width, height, animate_lyrics)
+            else:
+                self.canvas.create_text(
+                    margin, title_y, text=self.title[:70], anchor="w",
+                    fill="#ffffff", width=left_width, justify="left",
+                    font=("Segoe UI Semibold", 32, "bold"),
+                )
+                self.canvas.create_text(
+                    margin, title_y + 58, text=self.artist[:70], anchor="w",
+                    fill="#d4d4d8", width=left_width,
+                    font=("Segoe UI", 17),
+                )
+                self.canvas.create_text(
+                    margin, title_y + 106, text="♪  MOST SZÓL",
+                    anchor="w", fill=self.colors["accent"],
+                    font=("Segoe UI", 9, "bold"),
+                )
+                if self.cover_photo is not None:
+                    cover_x = int(width * 0.62)
+                    cover_y = int(height * 0.19)
+                    self.canvas.create_rectangle(
+                        cover_x - 8, cover_y - 8,
+                        cover_x + cover_size + 8, cover_y + cover_size + 8,
+                        fill="#000000", outline="",
+                    )
+                    self.canvas.create_image(
+                        cover_x, cover_y, anchor="nw", image=self.cover_photo,
+                    )
 
             wave_left = margin
             wave_right = int(width * 0.56)
             wave_y = int(height * 0.70)
             wave_height = max(34, int(height * 0.075))
-            bar_gap = max(3, (wave_right - wave_left) // 180)
-            bar_width = max(2, bar_gap - 1)
+            bar_step = max(1, (wave_right - wave_left) // len(self.waveform))
+            bar_width = max(2, min(5, bar_step - 1))
             active_bars = int(len(self.waveform) * self.progress)
             for index, value in enumerate(self.waveform):
-                x = wave_left + index * ((wave_right - wave_left) // len(self.waveform))
+                x = wave_left + index * bar_step
                 bar_height = max(4, int(wave_height * value))
                 color = self.colors["accent"] if index < active_bars else "#c6c6ca"
                 self.canvas.create_rectangle(
