@@ -2776,7 +2776,9 @@ class FullscreenLyricsView:
             background = background.filter(ImageFilter.GaussianBlur(25))
             shade = Image.new("RGB", (width, height), "#030406")
             background = Image.blend(background, shade, 0.68)
-            cover_size = max(220, min(int(width * 0.34), int(height * 0.62)))
+            # Keep the cover clearly above the waveform; the previous 62% height
+            # made the image touch the progress bars on smaller screens.
+            cover_size = max(220, min(int(width * 0.30), int(height * 0.44)))
             self.cover_photo = ImageTk.PhotoImage(
                 self.owner.rounded_cover(self.artwork, cover_size, 28),
             )
@@ -2829,30 +2831,30 @@ class FullscreenLyricsView:
         if not self.lyrics:
             return
         self._lyrics_center_x = int(width * 0.77)
-        panel_top = int(height * 0.25)
+        panel_top = int(height * 0.23)
         self.canvas.create_text(
             self._lyrics_center_x, panel_top,
             text="LYRICS", anchor="center", fill="#ffffff",
-            font=("Segoe UI", 10, "bold"),
+            font=("Segoe UI", 12, "bold"),
         )
         self.canvas.create_line(
             int(width * 0.66), panel_top + 22,
             int(width * 0.88), panel_top + 22,
             fill="#ffffff", width=1,
         )
-        center_y = int(height * 0.46)
+        center_y = int(height * 0.47)
         for slot, line in enumerate(self.lyrics[:5]):
             active = slot == self.active_lyric_slot
-            target_y = center_y + (slot - 2) * 42
+            target_y = center_y + (slot - 2) * 48
             color = self.colors["accent"] if active else "#d2d2d6"
             font = (
-                ("Segoe UI Semibold", 16, "bold")
-                if active else ("Segoe UI", 11)
+                ("Segoe UI Semibold", 22, "bold")
+                if active else ("Segoe UI", 15)
             )
             start_y = target_y - 22 if animate_lyrics else target_y
             item = self.canvas.create_text(
-                self._lyrics_center_x, start_y, text=line[:58],
-                anchor="center", fill=color, width=int(width * 0.30),
+                self._lyrics_center_x, start_y, text=line[:64],
+                anchor="center", fill=color, width=int(width * 0.36),
                 justify="center", font=font,
             )
             if animate_lyrics:
@@ -2910,7 +2912,7 @@ class FullscreenLyricsView:
             cover_size = self.cover_photo.width() if self.cover_photo is not None else 0
             if has_lyrics and self.cover_photo is not None:
                 cover_x = margin
-                cover_y = int(height * 0.19)
+                cover_y = int(height * 0.16)
                 self.canvas.create_rectangle(
                     cover_x - 8, cover_y - 8,
                     cover_x + cover_size + 8, cover_y + cover_size + 8,
@@ -2954,7 +2956,7 @@ class FullscreenLyricsView:
                 )
                 if self.cover_photo is not None:
                     cover_x = int(width * 0.62)
-                    cover_y = int(height * 0.19)
+                    cover_y = int(height * 0.16)
                     self.canvas.create_rectangle(
                         cover_x - 8, cover_y - 8,
                         cover_x + cover_size + 8, cover_y + cover_size + 8,
@@ -2966,7 +2968,7 @@ class FullscreenLyricsView:
 
             wave_left = margin
             wave_right = int(width * 0.56)
-            wave_y = int(height * 0.70)
+            wave_y = int(height * 0.76)
             wave_height = max(34, int(height * 0.075))
             bar_step = max(1, (wave_right - wave_left) // len(self.waveform))
             bar_width = max(2, min(5, bar_step - 1))
