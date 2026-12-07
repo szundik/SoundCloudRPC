@@ -2756,7 +2756,13 @@ class FullscreenLyricsView:
         )
         if render_key != self.render_key:
             self.render_key = render_key
-            self._draw(animate_lyrics=lyrics_changed and bool(self.lyrics))
+            self._draw(
+                animate_lyrics=(
+                    lyrics_changed
+                    and bool(self.lyrics)
+                    and self.owner.animations_enabled.get()
+                ),
+            )
 
     def _prepare_images(self, width, height):
         self.image_size = (width, height)
