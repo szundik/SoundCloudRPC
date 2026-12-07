@@ -26,7 +26,7 @@ for _name in ("stdout", "stderr"):
         setattr(sys, _name, open(os.devnull, "w", encoding="utf-8"))
 
 import requests
-from PIL import Image, ImageDraw, ImageOps, ImageTk
+from PIL import Image, ImageDraw, ImageFilter, ImageOps, ImageTk
 
 from artwork import fetch_best_cover
 
@@ -1425,6 +1425,7 @@ class LyricsWindow:
         self.settings_open = False
         self.settings_animation_job = None
         self.overlay = None
+        self.fullscreen_view = None
         self.closed = False
         self.current_lyrics_result = None
         self.status_message_job = None
@@ -1446,12 +1447,12 @@ class LyricsWindow:
         self.root.bind("<Control-c>", lambda _event: self._copy_lyrics())
         self.root.bind("<Control-s>", lambda _event: self._save_lyrics())
         self.root.bind("<F5>", lambda _event: self._retry_lyrics())
+        self.root.bind("<F11>", lambda _event: self.open_fullscreen())
         self._set_track_header()
         self._show_loading()
         self._start_track_load(artist, title)
         self.root.after(120, self._drain_results)
         self.root.after(240, self._poll_player)
-        self.root.protocol("WM_DELETE_WINDOW", self.root.destroy)
 
     @staticmethod
     def palette_for_image(image):
@@ -1532,6 +1533,13 @@ class LyricsWindow:
             font=("Segoe UI Symbol", 14), cursor="hand2", padx=12,
         )
         self.settings_button.pack(side="right", padx=(8, 12))
+        self.fullscreen_button = tk.Button(
+            self.top, text="⛶", command=self.open_fullscreen,
+            bg=c["background"], fg=c["muted"], activebackground=c["panel"],
+            activeforeground=c["accent"], relief="flat", borderwidth=0,
+            font=("Segoe UI Symbol", 14), cursor="hand2", padx=10,
+        )
+        self.fullscreen_button.pack(side="right", padx=(0, 4))
         self.floating_button = tk.Button(
             self.top, text="↗", command=self.open_floating,
             bg=c["background"], fg=c["muted"], activebackground=c["panel"],
@@ -1546,6 +1554,16 @@ class LyricsWindow:
         )
         self.floating_button.bind(
             "<Leave>", lambda _event: self.floating_button.configure(
+                bg=self.colors["background"], fg=self.colors["muted"],
+            ),
+        )
+        self.fullscreen_button.bind(
+            "<Enter>", lambda _event: self.fullscreen_button.configure(
+                bg=self.colors["panel"], fg=self.colors["accent"],
+            ),
+        )
+        self.fullscreen_button.bind(
+            "<Leave>", lambda _event: self.fullscreen_button.configure(
                 bg=self.colors["background"], fg=self.colors["muted"],
             ),
         )
@@ -1597,6 +1615,40 @@ class LyricsWindow:
             "Sorváltáskor és a kezelőfelületen animációkat használ.",
             self.animations_enabled, self._toggle_animations,
         )
+        self.action_section = tk.Frame(self.settings_body, bg=c["panel"])
+        self.action_section.pack(fill="x", pady=(10, 0))
+        self.action_separator = tk.Frame(self.action_section, bg=c["muted"], height=1)
+        self.action_separator.pack(
+            fill="x", pady=(0, 9),
+        )
+        self.action_section_label = tk.Label(
+            self.action_section, text="MŰVELETEK", bg=c["panel"], fg=c["accent"],
+            font=("Segoe UI", 8, "bold"),
+        )
+        self.action_section_label.pack(anchor="w", padx=8, pady=(0, 5))
+        self.action_bar = tk.Frame(
+            self.action_section, bg=c["panel"], padx=4, pady=2,
+        )
+        self.action_bar.pack(fill="x")
+        self.action_hint = tk.Label(
+            self.action_bar, text="Ctrl+C · Ctrl+S · F5",
+            bg=c["panel"], fg=c["muted"], font=("Segoe UI", 8),
+        )
+        self.action_hint.pack(side="left", padx=(4, 10))
+        self.save_button = self._make_action_button(
+            self.action_bar, "↓  Mentés", self._save_lyrics,
+        )
+        self.save_button.pack(side="right", padx=(5, 0))
+        self.copy_button = self._make_action_button(
+            self.action_bar, "⧉  Másolás", self._copy_lyrics,
+        )
+        self.copy_button.pack(side="right", padx=5)
+        self.retry_button = self._make_action_button(
+            self.action_bar, "↻  Újrakeresés", self._retry_lyrics,
+            primary=True,
+        )
+        self.retry_button.pack(side="right", padx=5)
+        self._set_action_buttons(False)
         self.keep_open.trace_add("write", self._refresh_setting_checks)
         self.media_controls.trace_add("write", self._refresh_setting_checks)
         self.floating_transparent.trace_add("write", self._refresh_setting_checks)
@@ -1662,30 +1714,6 @@ class LyricsWindow:
             self.content, bg=c["panel"], fg=c["muted"],
             font=("Segoe UI", 11), justify="center",
         )
-
-        self.action_bar = tk.Frame(
-            self.outer, bg=c["panel"], padx=12, pady=8,
-        )
-        self.action_bar.pack(fill="x", pady=(0, 10))
-        self.action_hint = tk.Label(
-            self.action_bar, text="Ctrl+C másolás · Ctrl+S mentés",
-            bg=c["panel"], fg=c["muted"], font=("Segoe UI", 8),
-        )
-        self.action_hint.pack(side="left", padx=(4, 10))
-        self.save_button = self._make_action_button(
-            self.action_bar, "↓  Mentés", self._save_lyrics,
-        )
-        self.save_button.pack(side="right", padx=(5, 0))
-        self.copy_button = self._make_action_button(
-            self.action_bar, "⧉  Másolás", self._copy_lyrics,
-        )
-        self.copy_button.pack(side="right", padx=5)
-        self.retry_button = self._make_action_button(
-            self.action_bar, "↻  Újrakeresés", self._retry_lyrics,
-            primary=True,
-        )
-        self.retry_button.pack(side="right", padx=5)
-        self._set_action_buttons(False)
 
         self.progress_canvas = tk.Canvas(
             self.outer, height=8, bg="#303030", highlightthickness=0,
@@ -1850,6 +1878,12 @@ class LyricsWindow:
             except Exception:
                 pass
             self.overlay = None
+        if self.fullscreen_view is not None:
+            try:
+                self.fullscreen_view.close()
+            except Exception:
+                pass
+            self.fullscreen_view = None
         self.track_workers.shutdown(wait=False, cancel_futures=True)
         self.root.destroy()
 
@@ -1980,6 +2014,31 @@ class LyricsWindow:
 
     def _toggle_animations(self):
         self._persist_settings()
+
+    def open_fullscreen(self):
+        if self.closed:
+            return "break"
+        if self.fullscreen_view is not None:
+            try:
+                self.fullscreen_view.window.deiconify()
+                self.fullscreen_view.window.lift()
+                return "break"
+            except Exception:
+                self.fullscreen_view = None
+        try:
+            self.fullscreen_view = FullscreenLyricsView(self)
+        except Exception as error:
+            self.fullscreen_view = None
+            self._set_status_message(
+                f"●  FULLSCREEN HIBA: {str(error)[:52]}", self.colors["muted"],
+            )
+        return "break"
+
+    def close_fullscreen(self):
+        if self.fullscreen_view is not None:
+            self.fullscreen_view.close()
+            self.fullscreen_view = None
+        return "break"
 
     def open_floating(self):
         if getattr(self, "overlay", None) is not None:
@@ -2197,6 +2256,11 @@ class LyricsWindow:
         )
         self.settings_panel.configure(bg=palette["background"])
         self.settings_body.configure(bg=palette["panel"])
+        self.action_section.configure(bg=palette["panel"])
+        self.action_separator.configure(bg=palette["muted"])
+        self.action_section_label.configure(
+            bg=palette["panel"], fg=palette["accent"],
+        )
         for canvas, variable in self.setting_rows:
             canvas.configure(bg=palette["panel"])
             self._draw_setting_check(canvas, variable.get())
@@ -2214,6 +2278,10 @@ class LyricsWindow:
             bg=palette["background"], fg=palette["accent"],
         )
         self.floating_button.configure(
+            bg=palette["background"], fg=palette["muted"],
+            activebackground=palette["panel"], activeforeground=palette["accent"],
+        )
+        self.fullscreen_button.configure(
             bg=palette["background"], fg=palette["muted"],
             activebackground=palette["panel"], activeforeground=palette["accent"],
         )
@@ -2556,6 +2624,12 @@ class LyricsWindow:
                     self.title, self.artist, self.artwork, remaining,
                     overlay_lines, active_slot, self.colors, ratio,
                 )
+            if self.fullscreen_view is not None:
+                self.fullscreen_view.update_track(
+                    self.title, self.artist, self.artwork,
+                    position, duration, remaining, ratio, playing,
+                    self.colors,
+                )
 
     @staticmethod
     def _format_time(value):
@@ -2563,6 +2637,249 @@ class LyricsWindow:
 
     def run(self):
         self.root.mainloop()
+
+
+class FullscreenLyricsView:
+    """SoundCloud TV-inspired fullscreen player with a cinematic backdrop."""
+
+    def __init__(self, owner):
+        self.owner = owner
+        self.tk = owner.tk
+        self.window = self.tk.Toplevel(owner.root)
+        self.window.configure(bg="#050608")
+        self.window.attributes("-topmost", True)
+        try:
+            self.window.attributes("-fullscreen", True)
+        except self.tk.TclError:
+            self.window.geometry(
+                f"{self.window.winfo_screenwidth()}x{self.window.winfo_screenheight()}+0+0",
+            )
+
+        self.canvas = self.tk.Canvas(
+            self.window, bg="#050608", highlightthickness=0, bd=0,
+        )
+        self.canvas.pack(fill="both", expand=True)
+        self.canvas.bind("<Configure>", self._on_resize)
+        self.window.bind("<Escape>", lambda _event: self.close())
+        self.window.bind("<F11>", lambda _event: self.close())
+        self.window.protocol("WM_DELETE_WINDOW", self.close)
+
+        self.title = owner.title
+        self.artist = owner.artist
+        self.artwork = None
+        self.position = 0.0
+        self.duration = 0.0
+        self.remaining = 0.0
+        self.progress = 0.0
+        self.playing = False
+        self.colors = owner.colors
+        self.artwork_key = None
+        self.background_photo = None
+        self.cover_photo = None
+        self.image_size = None
+        self.prepared_artwork_key = None
+        self.render_key = None
+        self.waveform = []
+        self._set_waveform(self.artist, self.title)
+        self.update_track(
+            owner.title, owner.artist, owner.artwork,
+            0.0, 0.0, 0.0, 0.0, False, owner.colors,
+        )
+        self.window.focus_force()
+
+    def close(self):
+        try:
+            self.window.destroy()
+        except Exception:
+            pass
+        if self.owner.fullscreen_view is self:
+            self.owner.fullscreen_view = None
+
+    def _on_resize(self, _event=None):
+        self.render_key = None
+        self._draw()
+
+    def _set_waveform(self, artist, title):
+        seed = int(hashlib.sha256(
+            f"{artist}\n{title}".encode("utf-8"),
+        ).hexdigest()[:8], 16)
+        self.waveform = [
+            0.22 + ((seed >> (index % 24)) & 31) / 48
+            for index in range(72)
+        ]
+
+    def update_track(
+        self, title, artist, artwork, position, duration, remaining,
+        progress, playing, colors,
+    ):
+        artwork_key = id(artwork) if artwork is not None else None
+        track_key = (title, artist, artwork_key)
+        if track_key != (self.title, self.artist, self.artwork_key):
+            self._set_waveform(artist, title)
+            self.render_key = None
+        self.title = title
+        self.artist = artist
+        self.artwork = artwork
+        self.artwork_key = artwork_key
+        self.position = max(0.0, float(position or 0.0))
+        self.duration = max(0.0, float(duration or 0.0))
+        self.remaining = max(0.0, float(remaining or 0.0))
+        self.progress = min(1.0, max(0.0, float(progress or 0.0)))
+        self.playing = bool(playing)
+        self.colors = colors
+        render_key = (
+            self.title, self.artist, self.artwork_key,
+            round(self.progress, 3), self.playing,
+        )
+        if render_key != self.render_key:
+            self.render_key = render_key
+            self._draw()
+
+    def _prepare_images(self, width, height):
+        self.image_size = (width, height)
+        self.prepared_artwork_key = self.artwork_key
+        if self.artwork is None:
+            background = Image.new("RGB", (width, height), "#07080b")
+            self.cover_photo = None
+        else:
+            source = self.artwork.convert("RGB")
+            background = ImageOps.fit(source, (width, height))
+            background = background.filter(ImageFilter.GaussianBlur(25))
+            shade = Image.new("RGB", (width, height), "#030406")
+            background = Image.blend(background, shade, 0.68)
+            cover_size = max(220, min(int(width * 0.34), int(height * 0.62)))
+            self.cover_photo = ImageTk.PhotoImage(
+                self.owner.rounded_cover(self.artwork, cover_size, 28),
+            )
+        self.background_photo = ImageTk.PhotoImage(background)
+
+    def _draw(self):
+        try:
+            width = max(900, self.canvas.winfo_width())
+            height = max(600, self.canvas.winfo_height())
+            if (
+                self.background_photo is None
+                or self.image_size != (width, height)
+                or self.prepared_artwork_key != self.artwork_key
+            ):
+                self._prepare_images(width, height)
+
+            self.canvas.delete("all")
+            self.canvas.create_image(
+                0, 0, anchor="nw", image=self.background_photo,
+            )
+            self.canvas.create_rectangle(
+                0, 0, width, height, fill="#050609", stipple="gray25",
+                outline="",
+            )
+
+            margin = int(width * 0.075)
+            self.canvas.create_text(
+                margin, 42, text="SOUNDCLOUD", anchor="w",
+                fill="#ffffff", font=("Segoe UI", 11, "bold"),
+            )
+            self.canvas.create_text(
+                margin, 66, text="LYRICS TV", anchor="w",
+                fill="#ffffff", font=("Segoe UI", 8, "bold"),
+            )
+            self.canvas.create_text(
+                width - 58, 42, text="×", tags=("close_control",),
+                fill="#ffffff", font=("Segoe UI Light", 25),
+            )
+            self.canvas.tag_bind(
+                "close_control", "<Button-1>", lambda _event: self.close(),
+            )
+
+            left_width = int(width * 0.47)
+            title_y = int(height * 0.29)
+            self.canvas.create_text(
+                margin, title_y, text=self.title[:70], anchor="w",
+                fill="#ffffff", width=left_width, justify="left",
+                font=("Segoe UI Semibold", 32, "bold"),
+            )
+            self.canvas.create_text(
+                margin, title_y + 58, text=self.artist[:70], anchor="w",
+                fill="#d4d4d8", width=left_width,
+                font=("Segoe UI", 17),
+            )
+            self.canvas.create_text(
+                margin, title_y + 106, text="♪  MOST SZÓL",
+                anchor="w", fill=self.colors["accent"],
+                font=("Segoe UI", 9, "bold"),
+            )
+
+            if self.cover_photo is not None:
+                cover_size = self.cover_photo.width()
+                cover_x = int(width * 0.62)
+                cover_y = int(height * 0.19)
+                self.canvas.create_rectangle(
+                    cover_x - 8, cover_y - 8,
+                    cover_x + cover_size + 8, cover_y + cover_size + 8,
+                    fill="#000000", outline="",
+                )
+                self.canvas.create_image(
+                    cover_x, cover_y, anchor="nw", image=self.cover_photo,
+                )
+
+            wave_left = margin
+            wave_right = int(width * 0.56)
+            wave_y = int(height * 0.70)
+            wave_height = max(34, int(height * 0.075))
+            bar_gap = max(3, (wave_right - wave_left) // 180)
+            bar_width = max(2, bar_gap - 1)
+            active_bars = int(len(self.waveform) * self.progress)
+            for index, value in enumerate(self.waveform):
+                x = wave_left + index * ((wave_right - wave_left) // len(self.waveform))
+                bar_height = max(4, int(wave_height * value))
+                color = self.colors["accent"] if index < active_bars else "#c6c6ca"
+                self.canvas.create_rectangle(
+                    x, wave_y - bar_height // 2,
+                    x + bar_width, wave_y + bar_height // 2,
+                    fill=color, outline="",
+                )
+            self.canvas.create_text(
+                wave_left, wave_y + 42, text=format_timestamp(self.position),
+                anchor="w", fill="#ffffff", font=("Segoe UI", 10, "bold"),
+            )
+            self.canvas.create_text(
+                wave_right, wave_y + 42,
+                text=f"−{format_timestamp(self.remaining)}", anchor="e",
+                fill="#d0d0d0", font=("Segoe UI", 10),
+            )
+
+            control_y = int(height * 0.88)
+            center_x = int(width * 0.31)
+            self.canvas.create_text(
+                center_x - 120, control_y, text="↶", fill="#ffffff",
+                font=("Segoe UI", 21),
+            )
+            self.canvas.create_oval(
+                center_x - 34, control_y - 34,
+                center_x + 34, control_y + 34,
+                fill="#ffffff", outline="", tags=("play_control",),
+            )
+            self.canvas.create_text(
+                center_x, control_y,
+                text="Ⅱ" if self.playing else "▶",
+                fill="#111216", font=("Segoe UI", 18, "bold"),
+                tags=("play_control",),
+            )
+            self.canvas.create_text(
+                center_x + 120, control_y, text="↷", fill="#ffffff",
+                font=("Segoe UI", 21),
+            )
+            self.canvas.tag_bind(
+                "play_control", "<Button-1>",
+                lambda _event: toggle_media_playback(),
+            )
+            self.canvas.create_text(
+                width - margin, height - 34,
+                text="ESC  bezárás   ·   SPACE  lejátszás / szünet",
+                anchor="e", fill="#a6a6aa", font=("Segoe UI", 9),
+            )
+            self.window.bind("<space>", lambda _event: toggle_media_playback())
+        except self.tk.TclError:
+            pass
 
 
 class FloatingLyricsOverlay:
