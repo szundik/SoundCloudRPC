@@ -41,6 +41,7 @@ _CACHE_LOCK = threading.Lock()
 _NEGATIVE_CACHE_TTL_SECONDS = 3 * 60
 _PENDING_CACHE_TTL_SECONDS = 3 * 60
 _LRCLIB_STATE = threading.local()
+_LYRICS_INSTANCE_MUTEX = None
 _SETTINGS_DEFAULTS = {
     "keep_open": True,
     "media_controls": True,
@@ -1427,7 +1428,10 @@ class LyricsWindow:
         self.overlay = None
         self.fullscreen_view = None
         self.closed = False
+        self.mode = "loading"
         self.current_lyrics_result = None
+        self.is_playing = False
+        self.lyrics_service_unavailable = False
         self.status_message_job = None
         self.track_workers = ThreadPoolExecutor(
             max_workers=4, thread_name_prefix="LyricsTrack",
@@ -1801,14 +1805,32 @@ class LyricsWindow:
             duration, lambda: self._restore_status_message(),
         )
 
+    def _refresh_status(self):
+        playback = "LEJÁTSZÁS" if self.is_playing else "SZÜNETELTETVE"
+        details = {
+            "loading": "DALSZÖVEG KERESÉSE",
+            "synced": "IDŐZÍTETT DALSZÖVEG",
+            "plain": "DALSZÖVEG",
+            "empty": (
+                "A DALSZÖVEG-SZOLGÁLTATÁS NEM ELÉRHETŐ"
+                if self.lyrics_service_unavailable
+                else "NINCS DALSZÖVEG"
+            ),
+        }
+        detail = details.get(getattr(self, "mode", ""), "")
+        text = f"●  {playback}"
+        if detail:
+            text = f"{text}  ·  {detail}"
+        color = (
+            self.colors["muted"] if self.mode == "empty"
+            else self.colors["accent"] if self.is_playing
+            else self.colors["muted"]
+        )
+        self.status.configure(text=text, fg=color)
+
     def _restore_status_message(self):
         self.status_message_job = None
-        if getattr(self, "mode", None) == "loading":
-            self.status.configure(text="●  LYRICS KERESÉSE", fg=self.colors["accent"])
-        elif getattr(self, "mode", None) == "synced":
-            self.status.configure(text="●  IDŐZÍTETT LYRICS", fg=self.colors["accent"])
-        elif getattr(self, "mode", None) == "plain":
-            self.status.configure(text="●  LYRICS", fg=self.colors["accent"])
+        self._refresh_status()
 
     def _copy_lyrics(self):
         text = self._lyrics_text()
@@ -2064,13 +2086,14 @@ class LyricsWindow:
 
     def _show_loading(self):
         self.current_lyrics_result = None
+        self.lyrics_service_unavailable = False
         self._set_action_buttons(False)
         self.lyric_canvas.pack_forget()
         self.plain_text.pack_forget()
         self.empty_cover.pack_forget()
         self.spinner.pack(expand=True, pady=(40, 8))
         self.loading_label.pack(pady=(0, 40))
-        self.status.config(text="●  LYRICS KERESÉSE", fg=self.colors["accent"])
+        self._refresh_status()
 
     def _animate_spinner(self):
         self.spinner_job = None
@@ -2392,6 +2415,7 @@ class LyricsWindow:
         if not isinstance(result, dict):
             result = None
         self.current_lyrics_result = result
+        self.lyrics_service_unavailable = bool(service_unavailable)
         self.spinner.pack_forget()
         self.loading_label.pack_forget()
         self.plain_text.pack_forget()
@@ -2407,7 +2431,7 @@ class LyricsWindow:
                 self.last_line = None
                 self.lyric_canvas.pack(fill="both", expand=True)
                 self._render_current_line(0, animate=False)
-                self.status.config(text="●  IDŐZÍTETT LYRICS", fg=self.colors["accent"])
+                self._refresh_status()
                 self.duration_hint = result.get("duration")
                 self._set_action_buttons(True)
                 return
@@ -2420,27 +2444,33 @@ class LyricsWindow:
             self.plain_text.insert("1.0", result["plain"])
             self.plain_text.configure(state="disabled")
             self.plain_text.pack(fill="both", expand=True)
-            self.status.config(text="●  LYRICS", fg=self.colors["accent"])
+            self._refresh_status()
             self._set_action_buttons(True)
             return
 
         self.mode = "empty"
         self.duration_hint = result.get("duration") if result else None
+        empty_message = (
+            "A DALSZÖVEG-SZOLGÁLTATÁS NEM ELÉRHETŐ"
+            if service_unavailable else "EHHEZ A SZÁMHOZ NINCS DALSZÖVEG"
+        )
         self.empty_cover.configure(
             image=self.large_art_photo or "",
-            text=(f"{self.title}\n{self.artist}" if self.large_art_photo
-                  else f"♪\n{self.title}\n{self.artist}"),
+            text=(
+                f"{self.title}\n{self.artist}\n\n{empty_message}\n"
+                "Újrakeresés a Beállításokban"
+                if self.large_art_photo else
+                f"♪\n{self.title}\n{self.artist}\n\n{empty_message}\n"
+                "Újrakeresés a Beállításokban"
+            ),
             compound="top",
             fg=self.colors["foreground"],
             bg=self.colors["panel"],
             font=("Segoe UI Semibold", 13),
+            wraplength=500,
         )
         self.empty_cover.pack(expand=True, pady=12)
-        self.status.config(
-            text=("●  LYRICS SZOLGÁLTATÁS NEM ELÉRHETŐ"
-                  if service_unavailable else "●  NEM TALÁLHATÓ DALSZÖVEG"),
-            fg=self.colors["muted"],
-        )
+        self._refresh_status()
         self._set_action_buttons(False)
 
     def _render_current_line(self, active_index, animate=False, direction=1):
@@ -2599,10 +2629,8 @@ class LyricsWindow:
             self.elapsed.config(text=self._format_time(position))
             self.remaining.config(text=f"−{self._format_time(remaining)}")
             playing = bool(current.get("playing", False))
-            self.status.config(
-                text="●  LEJÁTSZÁS" if playing else "●  SZÜNETELTETVE",
-                fg=self.colors["accent"] if playing else self.colors["muted"],
-            )
+            self.is_playing = playing
+            self._refresh_status()
             self.play_button.config(text="Ⅱ  Pause" if playing else "▶  Play")
 
             if self.mode == "synced" and self.lyric_times:
@@ -3365,7 +3393,39 @@ class FloatingLyricsOverlay:
         return "break"
 
 
+def _acquire_single_instance():
+    """Keep old lyric overlays from surviving beside a second app window."""
+    global _LYRICS_INSTANCE_MUTEX
+    if os.name != "nt":
+        return True
+    try:
+        import ctypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        create_mutex = kernel32.CreateMutexW
+        create_mutex.argtypes = (
+            ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p,
+        )
+        create_mutex.restype = ctypes.c_void_p
+        close_handle = kernel32.CloseHandle
+        close_handle.argtypes = (ctypes.c_void_p,)
+        close_handle.restype = ctypes.c_bool
+        handle = create_mutex(None, False, "Local\\SoundCloudRPC.Lyrics.v1")
+        if not handle:
+            return True
+        if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
+            close_handle(handle)
+            return False
+        _LYRICS_INSTANCE_MUTEX = handle
+        return True
+    except Exception as error:
+        print(f"Lyrics egy példány ellenőrzése nem sikerült: {error}")
+        return True
+
+
 def main():
+    if not _acquire_single_instance():
+        return
     if len(sys.argv) >= 3:
         target_artist = sys.argv[1]
         target_title = sys.argv[2]
