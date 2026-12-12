@@ -2120,6 +2120,7 @@ class LyricsWindow:
         self._set_cover_image()
         self._set_track_header()
         self._show_loading()
+        self._clear_auxiliary_lyrics()
         if self.spinner_job is None:
             self._animate_spinner()
 
@@ -2169,6 +2170,20 @@ class LyricsWindow:
 
         self.track_workers.submit(load_cover)
         self.track_workers.submit(load_lyrics)
+
+    def _clear_auxiliary_lyrics(self):
+        """Clear old-track text immediately when a new track starts loading."""
+        if self.overlay is not None:
+            self.overlay.update_track(
+                self.title, self.artist, self.artwork, 0.0,
+                [], 0, self.colors, 0.0,
+            )
+        if self.fullscreen_view is not None:
+            self.fullscreen_view.update_track(
+                self.title, self.artist, self.artwork,
+                0.0, 0.0, 0.0, 0.0, False,
+                self.colors, [], 0,
+            )
 
     @staticmethod
     def _fetch_cover(url):
@@ -3099,10 +3114,12 @@ class FloatingLyricsOverlay:
                      active_slot, colors, progress):
         artwork_key = id(artwork) if artwork is not None else None
         palette_key = tuple(sorted(colors.items()))
-        lyrics = list(lyrics or [])
+        lyrics = [str(line) for line in (lyrics or []) if str(line).strip()]
+        has_lyrics = bool(lyrics)
         render_key = (
             title, artist, int(remaining), lyrics, active_slot, artwork_key,
-            palette_key, self.expanded, self.transparent,
+            palette_key, self.expanded if has_lyrics else False,
+            self.transparent,
         )
         changed_lyrics = lyrics != self.lyrics or active_slot != self.active_slot
         needs_draw = render_key != self.last_render_key
@@ -3114,6 +3131,14 @@ class FloatingLyricsOverlay:
         self.lyrics = lyrics
         self.active_slot = active_slot
         self.colors = colors
+        if not has_lyrics:
+            self.expanded = False
+            for job in self.lyric_animation_jobs:
+                try:
+                    self.window.after_cancel(job)
+                except Exception:
+                    pass
+            self.lyric_animation_jobs.clear()
         self.progress_target = min(1.0, max(0.0, progress))
         self.artwork_key = artwork_key
         if artwork_key != old_artwork_key:
@@ -3197,14 +3222,20 @@ class FloatingLyricsOverlay:
                 84, 55, self.artist[:42], self.colors["muted"],
                 ("Segoe UI", 9),
             )
+            if not self.lyrics:
+                self._text(
+                    84, 72, "NINCS DALSZÖVEG", self.colors["muted"],
+                    ("Segoe UI", 7, "bold"),
+                )
             self._text(
                 width - 18, 44, f"−{format_timestamp(self.remaining)}",
                 self.colors["foreground"], ("Segoe UI", 9, "bold"), anchor="e",
             )
-            self._text(
-                width - 18, 20, "⌃" if self.expanded else "⌄",
-                self.colors["muted"], ("Segoe UI", 10, "bold"), anchor="e",
-            )
+            if self.lyrics:
+                self._text(
+                    width - 18, 20, "⌃" if self.expanded else "⌄",
+                    self.colors["muted"], ("Segoe UI", 10, "bold"), anchor="e",
+                )
             self.progress_bg = self.canvas.create_rectangle(
                 20, height - 5, width - 20, height - 2,
                 fill=self._progress_track_color(), outline="",
@@ -3220,9 +3251,8 @@ class FloatingLyricsOverlay:
                         20, 84, width - 20, 84,
                         fill=self.colors["muted"], width=1,
                     )
-                lines = self.lyrics or ["Dalszöveg betöltése…"]
                 center_y = 168
-                for slot, line in enumerate(lines[:5]):
+                for slot, line in enumerate(self.lyrics[:5]):
                     active = slot == self.active_slot
                     target_y = center_y + (slot - 2) * 29
                     start_y = target_y + (18 if animate_lyrics else 0)
@@ -3306,11 +3336,14 @@ class FloatingLyricsOverlay:
         self.window.geometry(f"+{window_x + dx}+{window_y + dy}")
 
     def _end_drag(self, _event):
-        if not self.dragged:
+        if not self.dragged and self.lyrics:
             self._toggle_expanded()
         self.drag_origin = None
 
     def _toggle_expanded(self):
+        if not self.lyrics:
+            self.expanded = False
+            return
         self.expanded = not self.expanded
         self.last_render_key = None
         self._draw()
