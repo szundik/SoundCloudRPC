@@ -3410,6 +3410,7 @@ def _acquire_single_instance():
         close_handle = kernel32.CloseHandle
         close_handle.argtypes = (ctypes.c_void_p,)
         close_handle.restype = ctypes.c_bool
+        ctypes.set_last_error(0)
         handle = create_mutex(None, False, "Local\\SoundCloudRPC.Lyrics.v1")
         if not handle:
             return True
