@@ -3418,6 +3418,43 @@ def _acquire_single_instance():
             close_handle(handle)
             return False
         _LYRICS_INSTANCE_MUTEX = handle
+
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        callback_type = ctypes.WINFUNCTYPE(
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+        )
+        enum_windows = user32.EnumWindows
+        enum_windows.argtypes = (callback_type, ctypes.c_void_p)
+        enum_windows.restype = ctypes.c_bool
+        get_text_length = user32.GetWindowTextLengthW
+        get_text_length.argtypes = (ctypes.c_void_p,)
+        get_text_length.restype = ctypes.c_int
+        get_text = user32.GetWindowTextW
+        get_text.argtypes = (
+            ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int,
+        )
+        get_text.restype = ctypes.c_int
+        post_message = user32.PostMessageW
+        post_message.argtypes = (
+            ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t,
+        )
+        post_message.restype = ctypes.c_bool
+        closed_windows = []
+
+        def close_previous_window(hwnd, _lparam):
+            length = get_text_length(hwnd)
+            if length <= 0:
+                return True
+            title = ctypes.create_unicode_buffer(length + 1)
+            get_text(hwnd, title, len(title))
+            if "soundcloud lyrics" in title.value.casefold():
+                if post_message(hwnd, 0x0010, 0, 0):  # WM_CLOSE
+                    closed_windows.append(hwnd)
+            return True
+
+        enum_windows(callback_type(close_previous_window), None)
+        if closed_windows:
+            time.sleep(0.25)
         return True
     except Exception as error:
         print(f"Lyrics egy példány ellenőrzése nem sikerült: {error}")
