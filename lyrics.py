@@ -2998,11 +2998,6 @@ class FullscreenLyricsView:
             if has_lyrics and self.cover_photo is not None:
                 cover_x = margin
                 cover_y = int(height * 0.16)
-                self.canvas.create_rectangle(
-                    cover_x - 8, cover_y - 8,
-                    cover_x + cover_size + 8, cover_y + cover_size + 8,
-                    fill="#000000", outline="",
-                )
                 self.canvas.create_image(
                     cover_x, cover_y, anchor="nw", image=self.cover_photo,
                 )
@@ -3042,11 +3037,6 @@ class FullscreenLyricsView:
                 if self.cover_photo is not None:
                     cover_x = int(width * 0.62)
                     cover_y = int(height * 0.16)
-                    self.canvas.create_rectangle(
-                        cover_x - 8, cover_y - 8,
-                        cover_x + cover_size + 8, cover_y + cover_size + 8,
-                        fill="#000000", outline="",
-                    )
                     self.canvas.create_image(
                         cover_x, cover_y, anchor="nw", image=self.cover_photo,
                     )
