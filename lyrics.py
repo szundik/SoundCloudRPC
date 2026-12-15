@@ -211,6 +211,14 @@ def save_lyrics_cache(artist, title, result):
         _write_lyrics_cache(cache)
 
 
+def invalidate_lyrics_cache(artist, title):
+    """Remove a cached hit or miss so an explicit retry reaches LRCLIB."""
+    with _CACHE_LOCK:
+        cache = _read_lyrics_cache()
+        if cache.pop(_lyrics_cache_key(artist, title), None) is not None:
+            _write_lyrics_cache(cache)
+
+
 def _write_lyrics_cache(cache):
     path = _lyrics_cache_path()
     try:
@@ -1881,7 +1889,8 @@ class LyricsWindow:
     def _retry_lyrics(self):
         if self.closed or getattr(self, "mode", None) == "loading":
             return "break"
-        self._start_track_load(self.artist, self.title)
+        invalidate_lyrics_cache(self.artist, self.title)
+        self._start_track_load(self.artist, self.title, force_refresh=True)
         self._set_status_message("●  ÚJRUKERESÉS…", self.colors["accent"], 1200)
         return "break"
 
@@ -2105,7 +2114,7 @@ class LyricsWindow:
         )
         self.spinner_job = self.root.after(24, self._animate_spinner)
 
-    def _start_track_load(self, artist, title):
+    def _start_track_load(self, artist, title, force_refresh=False):
         self.request_id += 1
         request_id = self.request_id
         track_key = _lyrics_cache_key(artist, title)
@@ -2170,7 +2179,7 @@ class LyricsWindow:
             try:
                 if request_id != self.request_id:
                     return
-                cached, result = load_lyrics_cache(
+                cached, result = (False, None) if force_refresh else load_lyrics_cache(
                     artist, title, wait_seconds=12,
                 )
                 if not cached:
