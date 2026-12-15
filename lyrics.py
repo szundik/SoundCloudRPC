@@ -1798,9 +1798,7 @@ class LyricsWindow:
         state = "normal" if has_lyrics else "disabled"
         self.copy_button.configure(state=state)
         self.save_button.configure(state=state)
-        self.retry_button.configure(
-            state="disabled" if getattr(self, "mode", None) == "loading" else "normal",
-        )
+        self.retry_button.configure(state="normal")
 
     def _set_status_message(self, message, color=None, duration=2400):
         if self.status_message_job is not None:
@@ -1887,7 +1885,7 @@ class LyricsWindow:
         return ""
 
     def _retry_lyrics(self):
-        if self.closed or getattr(self, "mode", None) == "loading":
+        if self.closed:
             return "break"
         invalidate_lyrics_cache(self.artist, self.title)
         self._start_track_load(self.artist, self.title, force_refresh=True)
@@ -2121,7 +2119,6 @@ class LyricsWindow:
         cached_artwork = load_artwork_cache(artist, title)
         self.artist = artist
         self.title = title
-        self.track_key = track_key
         self.mode = "loading"
         self.current_lyrics_result = None
         self.duration_tracker = DurationTracker()
@@ -2155,6 +2152,11 @@ class LyricsWindow:
         self._clear_auxiliary_lyrics()
         if self.spinner_job is None:
             self._animate_spinner()
+
+        # Commit the key only after the visible state is reset successfully.
+        # If Tk raises during a redraw, the next player poll will retry the
+        # transition instead of believing the new track is already loaded.
+        self.track_key = track_key
 
         def load_cover():
             try:
@@ -2236,7 +2238,17 @@ class LyricsWindow:
             while True:
                 request_id, kind, result, palette = self.result_queue.get_nowait()
                 if kind == "player":
-                    self._update_player_state(result)
+                    try:
+                        self._update_player_state(result)
+                    except Exception as error:
+                        # Do not silently lose a track change. The next player
+                        # poll will retry the transition while the error stays
+                        # visible in the status bar.
+                        self.track_key = None
+                        self._set_status_message(
+                            f"●  FRISSÍTÉSI HIBA: {str(error)[:55]}",
+                            self.colors["accent"], 5000,
+                        )
                     continue
                 if request_id != self.request_id:
                     continue
@@ -2258,8 +2270,11 @@ class LyricsWindow:
                         self._display_lyrics(result)
         except queue.Empty:
             pass
-        except Exception:
-            pass
+        except Exception as error:
+            self._set_status_message(
+                f"●  DALSZÖVEG-FRISSÍTÉSI HIBA: {str(error)[:45]}",
+                self.colors["accent"], 5000,
+            )
         if not self.closed:
             self.root.after(120, self._drain_results)
 
