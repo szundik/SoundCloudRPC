@@ -1887,7 +1887,6 @@ class LyricsWindow:
     def _retry_lyrics(self):
         if self.closed:
             return "break"
-        invalidate_lyrics_cache(self.artist, self.title)
         self._start_track_load(self.artist, self.title, force_refresh=True)
         self._set_status_message("●  ÚJRUKERESÉS…", self.colors["accent"], 1200)
         return "break"
@@ -2116,6 +2115,13 @@ class LyricsWindow:
         self.request_id += 1
         request_id = self.request_id
         track_key = _lyrics_cache_key(artist, title)
+        _, cached_lyrics = (
+            load_lyrics_cache(artist, title)
+            if force_refresh else (False, None)
+        )
+        if force_refresh and cached_lyrics is None:
+            # Clear stale negative results so an explicit retry can search again.
+            invalidate_lyrics_cache(artist, title)
         cached_artwork = load_artwork_cache(artist, title)
         self.artist = artist
         self.title = title
@@ -2143,6 +2149,14 @@ class LyricsWindow:
         self.progress_canvas.coords(self.progress_fill, 0, 0, 0, 8)
         self.artwork = cached_artwork
         self.cover_loading = cached_artwork is None
+        # Detach Tk widgets from the previous PhotoImages before releasing
+        # their Python references. In particular, empty_cover still displays
+        # the previous track's large cover after a no-lyrics result; dropping
+        # large_art_photo first leaves Tcl pointing at a deleted pyimage.
+        self.cover_label.configure(image="")
+        self.empty_cover.configure(image="")
+        self.cover_label.image = None
+        self.empty_cover.image = None
         self.art_photo = None
         self.large_art_photo = None
         self._apply_palette(self.palette_for_image(cached_artwork))
@@ -2188,6 +2202,10 @@ class LyricsWindow:
                     if request_id != self.request_id:
                         return
                     result = get_lyrics(artist, title, verbose=False)
+                    if result is None and force_refresh and cached_lyrics is not None:
+                        # Keep a known good result if the live lookup is down.
+                        result = cached_lyrics
+                        _LRCLIB_STATE.unavailable = False
                     save_lyrics_cache(artist, title, result)
                 else:
                     _LRCLIB_STATE.unavailable = False
