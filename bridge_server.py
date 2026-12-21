@@ -1,0 +1,190 @@
+import logging
+import threading
+import time
+from typing import Any
+
+from flask import Flask, jsonify, request
+from flask_cors import CORS
+
+
+app = Flask(__name__)
+
+
+CORS(
+    app,
+    resources={
+        r"/now-playing": {
+            "origins": ["https://soundcloud.com"]
+        }
+    },
+)
+
+
+logging.getLogger("werkzeug").setLevel(logging.ERROR)
+
+
+_current_song: dict[str, Any] | None = None
+_last_update: float = 0.0
+_lock = threading.Lock()
+
+
+@app.post("/now-playing")
+def now_playing():
+    global _current_song, _last_update
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "ok": False,
+            "error": "Invalid JSON"
+        }), 400
+
+    if data.get("source") != "soundcloud":
+        return jsonify({
+            "ok": False,
+            "error": "Invalid source"
+        }), 403
+
+    title = str(
+        data.get("title", "")
+    ).strip()
+
+    artist = str(
+        data.get("artist", "")
+    ).strip()
+
+    if not title:
+        return jsonify({
+            "ok": False,
+            "error": "Missing title"
+        }), 400
+
+    try:
+        position = float(
+            data.get("position", 0.0)
+        )
+    except (TypeError, ValueError):
+        position = 0.0
+
+    try:
+        duration = float(
+            data.get("duration", 0.0)
+        )
+    except (TypeError, ValueError):
+        duration = 0.0
+
+    cleaned_data = {
+        "source": "soundcloud",
+        "title": title,
+        "artist": artist or "Unknown artist",
+        "playing": bool(
+            data.get("playing", False)
+        ),
+        "position": position,
+        "duration": duration,
+        "artwork": str(
+            data.get("artwork", "")
+        ).strip(),
+        "page_url": str(
+            data.get("page_url", "")
+        ).strip(),
+    }
+
+    with _lock:
+        _current_song = cleaned_data
+        _last_update = time.monotonic()
+
+    status = (
+        "▶️"
+        if cleaned_data["playing"]
+        else "⏸️"
+    )
+
+    print(
+        f"{status} "
+        f"{cleaned_data['artist']} - "
+        f"{cleaned_data['title']} | "
+        f"Position: "
+        f"{cleaned_data['position']:.2f}s / "
+        f"{cleaned_data['duration']:.2f}s"
+    )
+
+    return jsonify({
+        "ok": True
+    })
+
+
+@app.get("/now-playing")
+def get_now_playing():
+    with _lock:
+        if _current_song is None:
+            return jsonify({
+                "ok": False,
+                "song": None
+            }), 404
+
+        age = (
+            time.monotonic()
+            - _last_update
+        )
+
+        if age > 10:
+            return jsonify({
+                "ok": False,
+                "song": None
+            }), 404
+
+        return jsonify(_current_song)
+
+
+def get_current_song_data(
+    max_age_seconds: float = 10.0,
+) -> dict[str, Any] | None:
+
+    with _lock:
+        if _current_song is None:
+            return None
+
+        age = (
+            time.monotonic()
+            - _last_update
+        )
+
+        if age > max_age_seconds:
+            return None
+
+        return _current_song.copy()
+
+
+def start_bridge_server() -> threading.Thread:
+
+    thread = threading.Thread(
+        target=app.run,
+        kwargs={
+            "host": "127.0.0.1",
+            "port": 8765,
+            "debug": False,
+            "use_reloader": False,
+        },
+        daemon=True,
+        name="SoundCloudBridge",
+    )
+
+    thread.start()
+
+    print(
+        "🌉 SoundCloud bridge elindult: "
+        "127.0.0.1:8765"
+    )
+
+    return thread
+
+
+if __name__ == "__main__":
+    app.run(
+        host="127.0.0.1",
+        port=8765,
+        debug=False,
+        use_reloader=False,
+    )
