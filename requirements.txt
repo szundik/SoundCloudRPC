@@ -1,7 +1,0 @@
-flask
-flask-cors
-pillow
-pypresence
-pystray
-requests
-win11toast
