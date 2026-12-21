@@ -1,0 +1,71 @@
+--- a/lyrics.py
++++ b/lyrics.py
+@@ -48,6 +48,7 @@
+     "launch_at_login": False,
+     "floating_transparent": False,
+     "animations": True,
++    "claude_version": True,
+ }
+ 
+ 
+@@ -941,6 +942,9 @@
+         self.animations_enabled = tk.BooleanVar(
+             master=self.root, value=self.settings["animations"],
+         )
++        self.claude_version = tk.BooleanVar(
++            master=self.root, value=self.settings["claude_version"],
++        )
+         self.settings_open = False
+         self.settings_animation_job = None
+         self.overlay = None
+@@ -1043,11 +1047,6 @@
+             font=("Segoe UI", 10, "bold"),
+         )
+         self.brand_label.pack(side="left")
+-        self.claude_badge = tk.Label(
+-            self.top, text="✓ Claude version", bg=c["background"],
+-            fg=c["muted"], font=("Segoe UI", 8),
+-        )
+-        self.claude_badge.pack(side="left", padx=(10, 0), pady=(3, 0))
+         self.status = tk.Label(
+             self.top, text="●  KAPCSOLÓDÁS", bg=c["background"], fg=c["muted"],
+             font=("Segoe UI", 9, "bold"),
+@@ -1142,6 +1141,11 @@
+             "Sorváltáskor és a kezelőfelületen animációkat használ.",
+             self.animations_enabled, self._toggle_animations,
+         )
++        self._add_setting_row(
++            self.settings_body, "Claude-verzió",
++            "Bekapcsolva: Claude módosításai. Kikapcsolva: ChatGPT-verzió.",
++            self.claude_version, self._persist_settings,
++        )
+         self.action_section = tk.Frame(self.settings_body, bg=c["panel"])
+         self.action_section.pack(fill="x", pady=(10, 0))
+         self.action_separator = tk.Frame(self.action_section, bg=c["muted"], height=1)
+@@ -1181,6 +1185,7 @@
+         self.floating_transparent.trace_add("write", self._refresh_setting_checks)
+         self.animations_enabled.trace_add("write", self._refresh_setting_checks)
+         self.startup_setting.trace_add("write", self._refresh_setting_checks)
++        self.claude_version.trace_add("write", self._refresh_setting_checks)
+ 
+         self.header = tk.Frame(self.outer, bg=c["background"])
+         self.header.pack(fill="x", pady=(20, 16))
+@@ -1440,6 +1445,7 @@
+         self.settings["media_controls"] = self.media_controls.get()
+         self.settings["floating_transparent"] = self.floating_transparent.get()
+         self.settings["animations"] = self.animations_enabled.get()
++        self.settings["claude_version"] = self.claude_version.get()
+         try:
+             save_settings(self.settings)
+         except OSError:
+@@ -1817,10 +1823,6 @@
+         self.outer.configure(bg=palette["background"])
+         self.top.configure(bg=palette["background"])
+         self.header.configure(bg=palette["background"])
+-        if hasattr(self, "claude_badge"):
+-            self.claude_badge.configure(
+-                bg=palette["background"], fg=palette["muted"],
+-            )
+         self.text_frame.configure(bg=palette["background"])
+         self.controls.configure(bg=palette["background"])
+         self.content.configure(bg=palette["panel"])
