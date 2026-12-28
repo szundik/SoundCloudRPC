@@ -4,6 +4,7 @@ import base64
 from bisect import bisect_right
 import colorsys
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 import hashlib
@@ -178,8 +179,36 @@ def _read_lyrics_cache():
         return {}
 
 
+@contextmanager
+def _cache_file_lock():
+    """Serialize cache updates across the bridge and lyrics processes."""
+    path = _lyrics_cache_path().with_suffix(".lock")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a+b") as lock_file:
+        if os.name == "nt":
+            import msvcrt
+            lock_file.seek(0, os.SEEK_END)
+            if lock_file.tell() == 0:
+                lock_file.write(b"\0")
+                lock_file.flush()
+            lock_file.seek(0)
+            msvcrt.locking(lock_file.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                lock_file.seek(0)
+                msvcrt.locking(lock_file.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+
 def mark_lyrics_cache_pending(artist, title):
-    with _CACHE_LOCK:
+    with _CACHE_LOCK, _cache_file_lock():
         cache = _read_lyrics_cache()
         cache[_lyrics_cache_key(artist, title)] = {
             "artist": artist,
@@ -191,7 +220,7 @@ def mark_lyrics_cache_pending(artist, title):
 
 
 def save_lyrics_cache(artist, title, result):
-    with _CACHE_LOCK:
+    with _CACHE_LOCK, _cache_file_lock():
         cache = _read_lyrics_cache()
         cache[_lyrics_cache_key(artist, title)] = {
             "artist": artist,
@@ -214,7 +243,7 @@ def save_lyrics_cache(artist, title, result):
 
 def invalidate_lyrics_cache(artist, title):
     """Remove a cached hit or miss so an explicit retry reaches LRCLIB."""
-    with _CACHE_LOCK:
+    with _CACHE_LOCK, _cache_file_lock():
         cache = _read_lyrics_cache()
         if cache.pop(_lyrics_cache_key(artist, title), None) is not None:
             _write_lyrics_cache(cache)
@@ -222,7 +251,7 @@ def invalidate_lyrics_cache(artist, title):
 
 def clear_pending_lyrics_cache(artist, title):
     """Release a failed prefetch without discarding a completed result."""
-    with _CACHE_LOCK:
+    with _CACHE_LOCK, _cache_file_lock():
         cache = _read_lyrics_cache()
         key = _lyrics_cache_key(artist, title)
         entry = cache.get(key)
