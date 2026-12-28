@@ -39,6 +39,14 @@ from lyrics import (
 
 
 POLL_INTERVAL = 1.0
+PRESENCE_REFRESH_SECONDS = 30.0
+
+
+def should_refresh_presence(state, previous, now, last_success, retry_after):
+    """Refresh on change or periodically, while backing off failed attempts."""
+    return now >= retry_after and (
+        state != previous or now - last_success >= PRESENCE_REFRESH_SECONDS
+    )
 
 
 async def send_notification(song: Song) -> None:
@@ -71,8 +79,8 @@ async def prefetch_lyrics(song: Song) -> None:
         print(f"⚠️ Lyrics előtöltési hiba: {error}")
 
 
-start_bridge_server()
 async def main() -> None:
+    start_bridge_server()
     print("🎵 SoundCloud RPC elindult...")
     print("🔎 Várakozás Firefox médiára...\n")
 
@@ -81,6 +89,7 @@ async def main() -> None:
     last_cached_artwork_song: tuple[str, str] | None = None
     had_media = False
     next_presence_attempt = 0.0
+    last_presence_success = 0.0
 
     # Megtartjuk a háttérben futó notification taskokat.
     notification_tasks: set[asyncio.Task] = set()
@@ -152,13 +161,17 @@ async def main() -> None:
                     last_cached_artwork_song = song_id
 
                 # Új számnál vagy play/pause váltásnál frissítjük a Discordot.
-                if (presence_state != last_presence_state
-                        and time.monotonic() >= next_presence_attempt):
+                now = time.monotonic()
+                if should_refresh_presence(
+                    presence_state, last_presence_state, now,
+                    last_presence_success, next_presence_attempt,
+                ):
                     status = "▶️ Playing" if song.playing else "⏸️ Paused"
 
                     print(f"🎮 Discord: {status}")
                     if await discord_rpc.update(song):
                         last_presence_state = presence_state
+                        last_presence_success = time.monotonic()
                         next_presence_attempt = 0.0
                     else:
                         next_presence_attempt = time.monotonic() + 10.0

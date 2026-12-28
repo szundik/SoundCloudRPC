@@ -1214,11 +1214,6 @@ class LyricsWindow:
             "Sorváltáskor és a kezelőfelületen animációkat használ.",
             self.animations_enabled, self._toggle_animations,
         )
-        self._add_setting_row(
-            self.settings_body, "Claude-verzió",
-            "Bekapcsolva: Claude módosításai. Kikapcsolva: ChatGPT-verzió.",
-            self.claude_version, self._persist_settings,
-        )
         self.action_section = tk.Frame(self.settings_body, bg=c["panel"])
         self.action_section.pack(fill="x", pady=(10, 0))
         self.action_separator = tk.Frame(self.action_section, bg=c["muted"], height=1)
