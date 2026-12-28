@@ -78,6 +78,7 @@ async def main() -> None:
 
     last_song_id: tuple[str, str] | None = None
     last_presence_state: tuple[str, str, bool, str] | None = None
+    last_cached_artwork_song: tuple[str, str] | None = None
     had_media = False
     next_presence_attempt = 0.0
 
@@ -125,13 +126,6 @@ async def main() -> None:
                 if song_id != last_song_id:
                     print(f"🎵 Új szám: {song.display_name}")
 
-                    await asyncio.to_thread(
-                        save_artwork_cache,
-                        song.artist,
-                        song.title,
-                        song.cover_path,
-                    )
-
                     cached, _cached_result = load_lyrics_cache(
                         song.artist,
                         song.title,
@@ -150,6 +144,12 @@ async def main() -> None:
                     task.add_done_callback(notification_tasks.discard)
 
                     last_song_id = song_id
+
+                if song.cover_path and song_id != last_cached_artwork_song:
+                    await asyncio.to_thread(
+                        save_artwork_cache, song.artist, song.title, song.cover_path,
+                    )
+                    last_cached_artwork_song = song_id
 
                 # Új számnál vagy play/pause váltásnál frissítjük a Discordot.
                 if (presence_state != last_presence_state

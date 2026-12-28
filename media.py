@@ -16,6 +16,7 @@ _cover_lock = threading.Lock()
 _last_cover_url = None
 _last_cover_attempt = 0.0
 _last_cover_path: Optional[Path] = None
+_cover_task: Optional[asyncio.Task] = None
 
 
 def _download_cover(url: str) -> Optional[Path]:
@@ -50,6 +51,7 @@ def _download_cover(url: str) -> Optional[Path]:
 
 
 async def get_current_song() -> Optional[Song]:
+    global _cover_task
     data = get_current_song_data(max_age_seconds=10)
 
     if data is None:
@@ -63,7 +65,17 @@ async def get_current_song() -> Optional[Song]:
     if not title:
         return None
 
-    cover_path = await asyncio.to_thread(_download_cover, artwork)
+    # Artwork must not delay track changes or Discord updates while the
+    # network is slow. Poll the completed download on subsequent updates.
+    if _cover_task is not None and _cover_task.done():
+        _cover_task = None
+    cover_path = (
+        _last_cover_path
+        if artwork and artwork == _last_cover_url and _last_cover_path
+        and _last_cover_path.exists() else None
+    )
+    if artwork and cover_path is None and _cover_task is None:
+        _cover_task = asyncio.create_task(asyncio.to_thread(_download_cover, artwork))
 
     return Song(
         title=title,
