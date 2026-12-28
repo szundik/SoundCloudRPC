@@ -23,7 +23,7 @@ Lyrics availability depends on the track and the lyrics service. Playback data i
 
 ## Getting started
 
-The current desktop implementation targets Windows. You'll need Python, Firefox, the SoundCloud RPC Bridge extension, and the dependencies in `requirements.txt`. Discord needs to be running for Rich Presence.
+The primary desktop target is Windows. You'll need Python, Firefox, the SoundCloud RPC Bridge extension, and the dependencies in `requirements.txt`. Discord needs to be running for Rich Presence. Experimental Linux instructions are below.
 
 1. Install the Python dependencies in a virtual environment:
 
@@ -38,6 +38,12 @@ The current desktop implementation targets Windows. You'll need Python, Firefox,
 4. Open lyrics from the app's tray menu or a track notification. The lyrics window can also be started with `python lyrics.py "artist" "title"`.
 
 For a Windows PyInstaller build, keep the generated `AppSoundCloud` and `Lyrics` folders side by side, including each folder's `_internal` directory. Start `AppSoundCloud/AppSoundCloud.exe` for the bridge and tray app.
+
+### Linux (experimental)
+
+Install Python 3, its virtual environment and Tk packages, an X11-compatible tray environment, `notify-send` for notifications, and `playerctl` for playback control. Package names vary by distribution. In the project directory, create a virtual environment using `python3 -m venv .venv`, activate it with `source .venv/bin/activate`, and install dependencies with `python -m pip install -r requirements.txt`. Load the Firefox extension as described above, then run `python main.py`.
+
+The source version supports autostart through the desktop's autostart directory. Linux automated checks run under a virtual X display. Desktop behavior, notification actions, and Wayland support still need testing on a real Linux session.
 
 ## Controls
 
