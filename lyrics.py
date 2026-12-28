@@ -831,18 +831,19 @@ def animate_progress_bar(root, canvas, item, state, target, animate=True):
             root.after_cancel(state["job"])
             state["job"] = None
         state["ratio"] = state["target"]
-        canvas.coords(item, 0, 0, max(0, canvas.winfo_width()) * state["ratio"], 8)
+        width = max(0, canvas.winfo_width() - 8)
+        canvas.coords(item, 4, 4, 4 + width * state["ratio"], 4)
         return
     if state.get("job") is not None:
         return
 
     def frame():
-        width = max(0, canvas.winfo_width())
+        width = max(0, canvas.winfo_width() - 8)
         current = state.get("ratio", 0.0)
         difference = state["target"] - current
         current = state["target"] if abs(difference) < 0.002 else current + difference * 0.28
         state["ratio"] = current
-        canvas.coords(item, 0, 0, width * current, 8)
+        canvas.coords(item, 4, 4, 4 + width * current, 4)
         if abs(state["target"] - current) >= 0.002:
             state["job"] = root.after(16, frame)
         else:
@@ -1296,11 +1297,14 @@ class LyricsWindow:
         )
 
         self.progress_canvas = tk.Canvas(
-            self.outer, height=8, bg="#303030", highlightthickness=0,
+            self.outer, height=8, bg=c["background"], highlightthickness=0,
         )
         self.progress_canvas.pack(fill="x")
-        self.progress_fill = self.progress_canvas.create_rectangle(
-            0, 0, 0, 8, fill=c["accent"], outline="",
+        self.progress_track = self.progress_canvas.create_line(
+            4, 4, 4, 4, fill=c["panel"], width=6, capstyle="round",
+        )
+        self.progress_fill = self.progress_canvas.create_line(
+            4, 4, 4, 4, fill=c["accent"], width=6, capstyle="round",
         )
         self.progress_canvas.bind("<Configure>", self._resize_progress)
 
@@ -1726,7 +1730,7 @@ class LyricsWindow:
             except Exception:
                 pass
             self.progress_state["job"] = None
-        self.progress_canvas.coords(self.progress_fill, 0, 0, 0, 8)
+        self.progress_canvas.coords(self.progress_fill, 4, 4, 4, 4)
         self.artwork = cached_artwork
         self.cover_loading = cached_artwork is None
         # Detach Tk widgets from the previous PhotoImages before releasing
@@ -1906,7 +1910,10 @@ class LyricsWindow:
         self.empty_cover.configure(
             bg=palette["panel"], fg=palette["foreground"],
         )
-        self.progress_canvas.configure(bg=palette["panel"])
+        self.progress_canvas.configure(bg=palette["background"])
+        self.progress_canvas.itemconfigure(
+            self.progress_track, fill=palette["panel"],
+        )
         self.progress_canvas.itemconfigure(
             self.progress_fill, fill=palette["accent"],
         )
@@ -2203,9 +2210,13 @@ class LyricsWindow:
     def _resize_progress(self, _event=None):
         width = self.progress_canvas.winfo_width()
         if width > 1:
+            track_width = max(0, width - 8)
             self.progress_canvas.coords(
-                self.progress_fill, 0, 0,
-                width * self.progress_state["ratio"], 8,
+                self.progress_track, 4, 4, 4 + track_width, 4,
+            )
+            self.progress_canvas.coords(
+                self.progress_fill, 4, 4,
+                4 + track_width * self.progress_state["ratio"], 4,
             )
 
     def _poll_player(self):
