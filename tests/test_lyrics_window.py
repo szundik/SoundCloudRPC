@@ -1,0 +1,59 @@
+"""Exercise track transitions in a real, hidden Tk window."""
+
+import time
+import tkinter as tk
+import unittest
+from unittest.mock import patch
+
+import lyrics
+
+
+class LyricsWindowTests(unittest.TestCase):
+    def test_empty_track_followed_by_timed_lyrics(self):
+        original_tk = tk.Tk
+
+        def hidden_root(*args, **kwargs):
+            root = original_tk(*args, **kwargs)
+            root.withdraw()
+            return root
+
+        def cached(_artist, title, wait_seconds=0):
+            if title == "Empty":
+                return True, None
+            return True, {"synced": "[00:01.00]First line\n[00:03.00]Second line"}
+
+        with patch.object(tk, "Tk", side_effect=hidden_root), \
+             patch.object(lyrics, "load_settings", return_value=dict(lyrics._SETTINGS_DEFAULTS)), \
+             patch.object(lyrics, "get_current_song", return_value=None), \
+             patch.object(lyrics, "load_artwork_cache", return_value=None), \
+             patch.object(lyrics, "load_lyrics_cache", side_effect=cached), \
+             patch.object(lyrics, "set_soundcloud_window_icon"):
+            window = lyrics.LyricsWindow("Artist", "Empty")
+            try:
+                def wait_for_mode(mode):
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        window.root.update()
+                        if window.mode == mode:
+                            return
+                        time.sleep(0.01)
+                    self.fail(f"Expected {mode}, got {window.mode}")
+
+                wait_for_mode("empty")
+                window._update_player_state({
+                    "title": "Timed", "artist": "Artist", "position": 2,
+                    "duration": 5, "playing": True,
+                })
+                wait_for_mode("synced")
+                self.assertEqual(window.lyric_lines, ["First line", "Second line"])
+                window._update_player_state({
+                    "title": "Timed", "artist": "Artist", "position": 3,
+                    "duration": 5, "playing": True,
+                })
+                self.assertEqual(window.last_line, 1)
+            finally:
+                window._close()
+
+
+if __name__ == "__main__":
+    unittest.main()
