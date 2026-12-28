@@ -18,6 +18,7 @@ for _stream in (sys.stdout, sys.stderr):
 
 from bridge_server import start_bridge_server
 import asyncio
+import time
 import traceback
 
 from discord_rpc import discord_rpc
@@ -28,6 +29,8 @@ from notifier import open_lyrics
 from tray import SoundCloudTray
 from lyrics import (
     get_lyrics,
+    _LRCLIB_STATE,
+    clear_pending_lyrics_cache,
     load_lyrics_cache,
     mark_lyrics_cache_pending,
     save_artwork_cache,
@@ -52,16 +55,19 @@ async def send_notification(song: Song) -> None:
 async def prefetch_lyrics(song: Song) -> None:
     """A számváltás után háttérben megkeresi és helyben cache-eli a lyrics-et."""
     try:
-        result = await asyncio.to_thread(
-            get_lyrics,
-            song.artist,
-            song.title,
-            False,
-        )
-        save_lyrics_cache(song.artist, song.title, result)
+        def fetch_and_cache():
+            result = get_lyrics(song.artist, song.title, False)
+            if result is not None or not getattr(_LRCLIB_STATE, "unavailable", False):
+                save_lyrics_cache(song.artist, song.title, result)
+            else:
+                clear_pending_lyrics_cache(song.artist, song.title)
+            return result
+
+        result = await asyncio.to_thread(fetch_and_cache)
         state = "előtöltve" if result else "nem található"
         print(f"🎤 Lyrics {state}: {song.display_name}")
     except Exception as error:
+        clear_pending_lyrics_cache(song.artist, song.title)
         print(f"⚠️ Lyrics előtöltési hiba: {error}")
 
 
@@ -73,6 +79,7 @@ async def main() -> None:
     last_song_id: tuple[str, str] | None = None
     last_presence_state: tuple[str, str, bool, str] | None = None
     had_media = False
+    next_presence_attempt = 0.0
 
     # Megtartjuk a háttérben futó notification taskokat.
     notification_tasks: set[asyncio.Task] = set()
@@ -145,13 +152,16 @@ async def main() -> None:
                     last_song_id = song_id
 
                 # Új számnál vagy play/pause váltásnál frissítjük a Discordot.
-                if presence_state != last_presence_state:
+                if (presence_state != last_presence_state
+                        and time.monotonic() >= next_presence_attempt):
                     status = "▶️ Playing" if song.playing else "⏸️ Paused"
 
                     print(f"🎮 Discord: {status}")
-                    await discord_rpc.update(song)
-
-                    last_presence_state = presence_state
+                    if await discord_rpc.update(song):
+                        last_presence_state = presence_state
+                        next_presence_attempt = 0.0
+                    else:
+                        next_presence_attempt = time.monotonic() + 10.0
 
                 await asyncio.sleep(POLL_INTERVAL)
 

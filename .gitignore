@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local previews
+preview-build/
+preview-dist/
+preview_entry.py

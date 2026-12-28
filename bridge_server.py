@@ -1,4 +1,5 @@
 import logging
+import math
 import threading
 import time
 from typing import Any
@@ -26,6 +27,15 @@ logging.getLogger("werkzeug").setLevel(logging.ERROR)
 _current_song: dict[str, Any] | None = None
 _last_update: float = 0.0
 _lock = threading.Lock()
+
+
+def _playback_seconds(value: Any) -> float:
+    """Normalize missing, negative and non-finite playback times."""
+    try:
+        value = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return 0.0
+    return max(0.0, value) if math.isfinite(value) else 0.0
 
 
 @app.post("/now-playing")
@@ -60,19 +70,8 @@ def now_playing():
             "error": "Missing title"
         }), 400
 
-    try:
-        position = float(
-            data.get("position", 0.0)
-        )
-    except (TypeError, ValueError):
-        position = 0.0
-
-    try:
-        duration = float(
-            data.get("duration", 0.0)
-        )
-    except (TypeError, ValueError):
-        duration = 0.0
+    position = _playback_seconds(data.get("position", 0.0))
+    duration = _playback_seconds(data.get("duration", 0.0))
 
     cleaned_data = {
         "source": "soundcloud",
@@ -95,19 +94,11 @@ def now_playing():
         _current_song = cleaned_data
         _last_update = time.monotonic()
 
-    status = (
-        "▶️"
-        if cleaned_data["playing"]
-        else "⏸️"
-    )
-
-    print(
-        f"{status} "
-        f"{cleaned_data['artist']} - "
-        f"{cleaned_data['title']} | "
-        f"Position: "
-        f"{cleaned_data['position']:.2f}s / "
-        f"{cleaned_data['duration']:.2f}s"
+    app.logger.info(
+        "%s %s - %s | Position: %.2fs / %.2fs",
+        "Playing" if cleaned_data["playing"] else "Paused",
+        cleaned_data["artist"], cleaned_data["title"],
+        cleaned_data["position"], cleaned_data["duration"],
     )
 
     return jsonify({

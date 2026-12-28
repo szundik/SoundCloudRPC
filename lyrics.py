@@ -220,11 +220,26 @@ def invalidate_lyrics_cache(artist, title):
             _write_lyrics_cache(cache)
 
 
+def clear_pending_lyrics_cache(artist, title):
+    """Release a failed prefetch without discarding a completed result."""
+    with _CACHE_LOCK:
+        cache = _read_lyrics_cache()
+        key = _lyrics_cache_key(artist, title)
+        entry = cache.get(key)
+        if isinstance(entry, dict) and entry.get("status") == "pending":
+            cache.pop(key)
+            _write_lyrics_cache(cache)
+
+
 def _write_lyrics_cache(cache):
     path = _lyrics_cache_path()
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        temp_path = path.with_suffix(".tmp")
+        # The bridge and the lyrics window run in separate processes.
+        # A shared temporary filename lets concurrent writes collide.
+        temp_path = path.with_name(
+            f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp",
+        )
         temp_path.write_text(
             json.dumps(cache, ensure_ascii=False),
             encoding="utf-8",
@@ -808,9 +823,16 @@ def toggle_media_playback():
         return False
 
 
-def animate_progress_bar(root, canvas, item, state, target):
+def animate_progress_bar(root, canvas, item, state, target, animate=True):
     """Simítva követi a lejátszás helyét, és együtt méreteződik az ablakkal."""
     state["target"] = min(1.0, max(0.0, target))
+    if not animate:
+        if state.get("job") is not None:
+            root.after_cancel(state["job"])
+            state["job"] = None
+        state["ratio"] = state["target"]
+        canvas.coords(item, 0, 0, max(0, canvas.winfo_width()) * state["ratio"], 8)
+        return
     if state.get("job") is not None:
         return
 
@@ -1007,10 +1029,31 @@ class LyricsWindow:
                         accent = tuple(round(v * 255) for v in colorsys.hsv_to_rgb(
                             hue, max(0.58, saturation), max(0.82, value),
                         ))
-                    background = tuple(round(v * 0.17) for v in chosen)
-                    panel = tuple(round(v * 0.28 + 7) for v in chosen)
+                    # Keep surfaces mostly neutral while borrowing a subtle
+                    # tint from the cover. This keeps artwork as the focus.
+                    background = tuple(round(12 + v * 0.055) for v in chosen)
+                    panel = tuple(round(25 + v * 0.075) for v in chosen)
             except Exception:
                 pass
+
+        def luminance(rgb):
+            channels = [v / 255 for v in rgb]
+            linear = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+                      for v in channels]
+            return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+        def contrast(first, second):
+            a, b = sorted((luminance(first), luminance(second)), reverse=True)
+            return (a + 0.05) / (b + 0.05)
+
+        # Saturated blues and reds can be too dark against the lyric panel.
+        # Mix in white until the text has sufficient contrast on both surfaces.
+        for step in range(101):
+            amount = step / 100
+            candidate = tuple(round(v + (255 - v) * amount) for v in accent)
+            if min(contrast(candidate, panel), contrast(candidate, background)) >= 4.5:
+                accent = candidate
+                break
 
         def hex_color(rgb):
             return "#%02x%02x%02x" % rgb
@@ -1019,7 +1062,7 @@ class LyricsWindow:
             "background": hex_color(background),
             "panel": hex_color(panel),
             "accent": hex_color(accent),
-            "accent_text": "#17191f" if sum(accent) > 500 else "#ffffff",
+            "accent_text": "#17191f" if contrast(accent, (23, 25, 31)) >= contrast(accent, (255, 255, 255)) else "#ffffff",
             "muted": "#a6a6a6",
             "foreground": "#f7f7f7",
         }
@@ -1075,7 +1118,7 @@ class LyricsWindow:
         self.floating_button.pack(side="right", padx=(0, 4))
         self.floating_button.bind(
             "<Enter>", lambda _event: self.floating_button.configure(
-                bg=c["panel"], fg=c["accent"],
+                bg=self.colors["panel"], fg=self.colors["accent"],
             ),
         )
         self.floating_button.bind(
@@ -1095,7 +1138,7 @@ class LyricsWindow:
         )
         self.settings_button.bind(
             "<Enter>", lambda _event: self.settings_button.configure(
-                bg=c["panel"], fg=c["accent"],
+                bg=self.colors["panel"], fg=self.colors["accent"],
             ),
         )
         self.settings_button.bind(
@@ -1196,6 +1239,11 @@ class LyricsWindow:
         self.cover_label.pack(side="left", padx=(0, 18))
         self.text_frame = tk.Frame(self.header, bg=c["background"])
         self.text_frame.pack(side="left", fill="x", expand=True)
+        self.track_caption = tk.Label(
+            self.text_frame, text="MOST SZÓL", bg=c["background"], fg=c["accent"],
+            font=("Segoe UI", 8, "bold"), anchor="w",
+        )
+        self.track_caption.pack(fill="x", anchor="w", pady=(0, 3))
         self.title_label = tk.Label(
             self.text_frame, text=self.title, bg=c["background"], fg=c["foreground"],
             font=("Segoe UI Semibold", 20), anchor="w", justify="left",
@@ -1300,16 +1348,16 @@ class LyricsWindow:
             relief="flat", borderwidth=0, cursor="hand2",
             padx=10, pady=4, font=("Segoe UI", 9, "bold"),
         )
-        hover = self.colors["accent"] if not primary else "#ffffff"
-        hover_fg = self.colors["accent_text"] if not primary else self.colors["background"]
         button.bind(
             "<Enter>", lambda _event: button.configure(
-                bg=hover, fg=hover_fg,
+                bg=self.colors["accent"] if not primary else self.colors["foreground"],
+                fg=self.colors["accent_text"] if not primary else self.colors["background"],
             ),
         )
         button.bind(
             "<Leave>", lambda _event: button.configure(
-                bg=normal, fg=foreground,
+                bg=self.colors["accent"] if primary else self.colors["panel"],
+                fg=self.colors["accent_text"] if primary else self.colors["foreground"],
             ),
         )
         return button
@@ -1524,6 +1572,10 @@ class LyricsWindow:
     def _animate_settings_panel(self, frame=0):
         start = self.settings_panel.winfo_height()
         target = self.settings_body.winfo_reqheight() if self.settings_open else 0
+        if not self.animations_enabled.get():
+            self.settings_panel.configure(height=max(0, target))
+            self.settings_animation_job = None
+            return
         if frame == 0:
             self.settings_animation_start = start
             self.settings_animation_target = target
@@ -1563,6 +1615,13 @@ class LyricsWindow:
 
     def _toggle_animations(self):
         self._persist_settings()
+        if not self.animations_enabled.get():
+            if self.settings_animation_job is not None:
+                self.root.after_cancel(self.settings_animation_job)
+                self.settings_animation_job = None
+                self._animate_settings_panel()
+            if self.mode == "synced":
+                self._render_current_line(self.last_line or 0)
 
     def open_fullscreen(self):
         if self.closed:
@@ -1723,11 +1782,16 @@ class LyricsWindow:
                     if request_id != self.request_id:
                         return
                     result = get_lyrics(artist, title, verbose=False)
+                    if request_id != self.request_id:
+                        return
                     if result is None and force_refresh and cached_lyrics is not None:
                         # Keep a known good result if the live lookup is down.
                         result = cached_lyrics
                         _LRCLIB_STATE.unavailable = False
-                    save_lyrics_cache(artist, title, result)
+                    if result is not None or not getattr(_LRCLIB_STATE, "unavailable", False):
+                        save_lyrics_cache(artist, title, result)
+                    else:
+                        clear_pending_lyrics_cache(artist, title)
                 else:
                     _LRCLIB_STATE.unavailable = False
                 payload = {
@@ -1799,7 +1863,10 @@ class LyricsWindow:
                             self._apply_palette(palette)
                     self._set_cover_image()
                     if self.mode == "empty":
-                        self._display_lyrics(None)
+                        self._display_lyrics(
+                            self.current_lyrics_result,
+                            self.lyrics_service_unavailable,
+                        )
                 else:
                     if isinstance(result, dict) and "lyrics" in result:
                         self._display_lyrics(
@@ -1824,6 +1891,7 @@ class LyricsWindow:
         self.top.configure(bg=palette["background"])
         self.header.configure(bg=palette["background"])
         self.text_frame.configure(bg=palette["background"])
+        self.track_caption.configure(bg=palette["background"], fg=palette["accent"])
         self.controls.configure(bg=palette["background"])
         self.content.configure(bg=palette["panel"])
         self.action_bar.configure(bg=palette["panel"])
@@ -2051,9 +2119,11 @@ class LyricsWindow:
             return
         animate = animate and height >= 120 and width >= 160
         row_height = height / 6
-        first_index = max(
-            0, min(active_index, len(self.lyric_lines) - 1) - 2,
-        )
+        # Keep the current line centered even at the beginning and end of a
+        # song. Empty slots provide breathing room around short lyrics.
+        first_index = max(0, min(active_index, len(self.lyric_lines) - 1)) - 2
+        active_size = max(16, min(25, int(width / 30)))
+        secondary_size = max(11, min(15, int(width / 48)))
         for slot, item in enumerate(self.lyric_items):
             index = first_index + slot
             active = index == active_index
@@ -2066,8 +2136,9 @@ class LyricsWindow:
             start_color = self.colors["panel"] if animate else target_color
             self.lyric_canvas.itemconfigure(
                 item, text=text, fill=start_color,
-                font=("Segoe UI Semibold", 17, "bold") if active else ("Segoe UI", 12),
-                width=width - 36,
+                font=("Segoe UI Semibold", active_size, "bold") if active
+                else ("Segoe UI", secondary_size),
+                width=max(100, width - 72),
             )
             target_y = row_height * (slot + 1)
             if animate:
@@ -2124,8 +2195,10 @@ class LyricsWindow:
             self.title_label.configure(wraplength=max(300, event.width - 150))
 
     def _resize_lyrics(self, _event=None):
-        if getattr(self, "mode", None) == "synced" and self.last_line is not None:
-            self._render_current_line(self.last_line)
+        if getattr(self, "mode", None) == "synced":
+            self._render_current_line(
+                self.last_line if self.last_line is not None else 0,
+            )
 
     def _resize_progress(self, _event=None):
         width = self.progress_canvas.winfo_width()
@@ -2211,7 +2284,7 @@ class LyricsWindow:
 
             animate_progress_bar(
                 self.root, self.progress_canvas, self.progress_fill,
-                self.progress_state, ratio,
+                self.progress_state, ratio, self.animations_enabled.get(),
             )
             if self.overlay is not None:
                 overlay_lyrics = ""
@@ -2232,12 +2305,10 @@ class LyricsWindow:
                 )
             if self.fullscreen_view is not None:
                 fullscreen_lines = []
-                fullscreen_active_slot = 0
+                fullscreen_focus = 0.0
                 if self.mode == "synced" and self.lyric_lines:
-                    active = self.last_line if self.last_line is not None else 0
-                    start = max(0, min(active - 2, len(self.lyric_lines) - 5))
-                    fullscreen_lines = self.lyric_lines[start:start + 5]
-                    fullscreen_active_slot = max(0, active - start)
+                    fullscreen_lines = self.lyric_lines
+                    fullscreen_focus = self._lyric_focus(position)
                 elif self.mode == "plain":
                     fullscreen_lines = self.plain_text.get(
                         "1.0", "end-1c",
@@ -2245,8 +2316,26 @@ class LyricsWindow:
                 self.fullscreen_view.update_track(
                     self.title, self.artist, self.artwork,
                     position, duration, remaining, ratio, playing,
-                    self.colors, fullscreen_lines, fullscreen_active_slot,
+                    self.colors, fullscreen_lines, fullscreen_focus,
                 )
+
+    def _lyric_focus(self, position):
+        """Continuous line index: the whole part is the current line, and the
+        fraction is how far playback has moved toward the next line."""
+        times = self.lyric_times
+        if not times:
+            return 0.0
+        moment = max(0.0, position + SYNC_LEAD_SECONDS)
+        active = bisect_right(times, moment) - 1
+        if active < 0:
+            return 0.0
+        if active + 1 >= len(times):
+            return float(active)
+        span = times[active + 1] - times[active]
+        if span <= 0:
+            return float(active)
+        fraction = (moment - times[active]) / span
+        return active + min(1.0, max(0.0, fraction))
 
     @staticmethod
     def _format_time(value):
@@ -2254,6 +2343,16 @@ class LyricsWindow:
 
     def run(self):
         self.root.mainloop()
+
+
+def _mix_hex(first, second, amount):
+    """Blend two #rrggbb colours. 0 gives the first, 1 gives the second."""
+    amount = max(0.0, min(1.0, amount))
+    a = [int(first[i:i + 2], 16) for i in (1, 3, 5)]
+    b = [int(second[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(
+        f"{round(x + (y - x) * amount):02x}" for x, y in zip(a, b)
+    )
 
 
 class FullscreenLyricsView:
@@ -2291,7 +2390,6 @@ class FullscreenLyricsView:
         self.playing = False
         self.colors = owner.colors
         self.lyrics = []
-        self.active_lyric_slot = 0
         self.artwork_key = None
         self.background_photo = None
         self.cover_photo = None
@@ -2299,7 +2397,15 @@ class FullscreenLyricsView:
         self.prepared_artwork_key = None
         self.render_key = None
         self.waveform = []
-        self.lyric_animation_jobs = []
+        self.lyric_focus = 0.0
+        self.lyric_focus_target = 0.0
+        self.lyric_velocity = 0.0
+        self.lyric_items = {}
+        self.lyric_items_key = None
+        self.lyric_font_index = None
+        self.lyric_job = None
+        self._lyrics_center_x = 0
+        self._lyrics_center_y = 0
         self._set_waveform(self.artist, self.title)
         self.update_track(
             owner.title, owner.artist, owner.artwork,
@@ -2308,6 +2414,12 @@ class FullscreenLyricsView:
         self.window.focus_force()
 
     def close(self):
+        if self.lyric_job is not None:
+            try:
+                self.window.after_cancel(self.lyric_job)
+            except Exception:
+                pass
+            self.lyric_job = None
         try:
             self.window.destroy()
         except Exception:
@@ -2330,7 +2442,7 @@ class FullscreenLyricsView:
 
     def update_track(
         self, title, artist, artwork, position, duration, remaining,
-        progress, playing, colors, lyrics, active_lyric_slot,
+        progress, playing, colors, lyrics, lyric_focus,
     ):
         artwork_key = id(artwork) if artwork is not None else None
         track_key = (title, artist, artwork_key)
@@ -2348,27 +2460,25 @@ class FullscreenLyricsView:
         self.playing = bool(playing)
         self.colors = colors
         previous_lyrics = self.lyrics
-        previous_active_slot = self.active_lyric_slot
         self.lyrics = list(lyrics or [])
-        self.active_lyric_slot = max(0, int(active_lyric_slot or 0))
-        lyrics_changed = (
+        focus = max(0.0, float(lyric_focus or 0.0))
+        # Snap on a new lyric set, a big seek or with animations off; otherwise glide.
+        if (
             previous_lyrics != self.lyrics
-            or previous_active_slot != self.active_lyric_slot
-        )
+            or abs(focus - self.lyric_focus) > 3
+            or not self.owner.animations_enabled.get()
+        ):
+            self.lyric_focus = focus
+            self.lyric_velocity = 0.0
+        self.lyric_focus_target = focus
         render_key = (
             self.title, self.artist, self.artwork_key,
-            round(self.progress, 3), self.playing,
-            tuple(self.lyrics), self.active_lyric_slot,
+            round(self.progress, 3), self.playing, tuple(self.lyrics),
         )
         if render_key != self.render_key:
             self.render_key = render_key
-            self._draw(
-                animate_lyrics=(
-                    lyrics_changed
-                    and bool(self.lyrics)
-                    and self.owner.animations_enabled.get()
-                ),
-            )
+            self._draw()
+        self._start_lyric_motion()
 
     def _prepare_images(self, width, height):
         self.image_size = (width, height)
@@ -2382,6 +2492,11 @@ class FullscreenLyricsView:
             background = background.filter(ImageFilter.GaussianBlur(25))
             shade = Image.new("RGB", (width, height), "#030406")
             background = Image.blend(background, shade, 0.68)
+            # Smooth darkening towards the bottom, where the progress bar and
+            # controls sit. Replaces the old dotted (stippled) overlay.
+            ramp = Image.linear_gradient("L").resize((width, height))
+            deep = Image.blend(background, Image.new("RGB", (width, height)), 0.45)
+            background = Image.composite(deep, background, ramp)
             # Keep the cover clearly above the waveform; the previous 62% height
             # made the image touch the progress bars on smaller screens.
             cover_size = max(220, min(int(width * 0.30), int(height * 0.44)))
@@ -2414,29 +2529,24 @@ class FullscreenLyricsView:
             fill=color, outline="",
         )
 
-    def _animate_lyric_item(self, item, start_y, target_y, color, frame=0):
-        progress = min(1.0, (frame + 1) / 12)
-        eased = 1 - (1 - progress) ** 3
-        y = start_y + (target_y - start_y) * eased
-        try:
-            self.canvas.coords(item, self._lyrics_center_x, y)
-            self.canvas.itemconfigure(item, fill=color)
-            if progress < 1:
-                self.lyric_animation_jobs.append(
-                    self.window.after(
-                        16,
-                        lambda: self._animate_lyric_item(
-                            item, start_y, target_y, color, frame + 1,
-                        ),
-                    )
-                )
-        except self.tk.TclError:
-            pass
+    # Lyric layout: spacing in pixels, and colours for the near and far lines.
+    LYRIC_STEP = 52
+    LYRIC_NEAR = "#d2d2d6"
+    LYRIC_FAR = "#6e6e76"
+
+    def _clear_lyric_items(self):
+        self.canvas.delete("lyric")
+        self.lyric_items = {}
+        self.lyric_items_key = None
 
     def _draw_lyrics_panel(self, width, height, animate_lyrics):
+        """Draw the lyric column. The line items persist across redraws and
+        are moved by _lyric_tick, so the lines glide instead of rebuilding."""
+        del animate_lyrics  # motion comes from the ticker, not from redraws
         if not self.lyrics:
             return
         self._lyrics_center_x = int(width * 0.77)
+        self._lyrics_center_y = int(height * 0.47)
         panel_top = int(height * 0.23)
         self.canvas.create_text(
             self._lyrics_center_x, panel_top,
@@ -2448,25 +2558,82 @@ class FullscreenLyricsView:
             int(width * 0.88), panel_top + 22,
             fill="#ffffff", width=1,
         )
-        center_y = int(height * 0.47)
-        for slot, line in enumerate(self.lyrics[:5]):
-            active = slot == self.active_lyric_slot
-            target_y = center_y + (slot - 2) * 48
-            color = self.colors["accent"] if active else "#d2d2d6"
-            font = (
-                ("Segoe UI Semibold", 22, "bold")
-                if active else ("Segoe UI", 15)
-            )
-            start_y = target_y - 22 if animate_lyrics else target_y
-            item = self.canvas.create_text(
-                self._lyrics_center_x, start_y, text=line[:64],
-                anchor="center", fill=color, width=int(width * 0.36),
-                justify="center", font=font,
-            )
-            if animate_lyrics:
-                self._animate_lyric_item(
-                    item, start_y, target_y, color,
+        key = (tuple(self.lyrics), width, height)
+        if key != self.lyric_items_key:
+            self.canvas.delete("lyric")
+            self.lyric_items = {}
+            self.lyric_items_key = key
+            for index, line in enumerate(self.lyrics):
+                self.lyric_items[index] = self.canvas.create_text(
+                    self._lyrics_center_x, self._lyrics_center_y,
+                    text=line[:64], anchor="center", fill=self.LYRIC_NEAR,
+                    width=int(width * 0.36), justify="center",
+                    font=("Segoe UI", 15), tags=("lyric",),
                 )
+            self.lyric_font_index = None
+        self._place_lyrics()
+
+    def _place_lyrics(self):
+        if not self.lyric_items:
+            return
+        focus = self.lyric_focus
+        nearest = round(focus)
+        accent = self.colors["accent"]
+        if nearest != self.lyric_font_index:
+            self.lyric_font_index = nearest
+            for index, item in self.lyric_items.items():
+                self.canvas.itemconfigure(
+                    item,
+                    font=(("Segoe UI Semibold", 22, "bold")
+                          if index == nearest else ("Segoe UI", 15)),
+                )
+        for index, item in self.lyric_items.items():
+            offset = index - focus
+            distance = abs(offset)
+            if distance <= 1:
+                color = _mix_hex(self.LYRIC_NEAR, accent, 1 - distance)
+            else:
+                color = _mix_hex(
+                    self.LYRIC_FAR, self.LYRIC_NEAR,
+                    1 - min(1.0, (distance - 1) / 2),
+                )
+            self.canvas.coords(
+                item, self._lyrics_center_x,
+                self._lyrics_center_y + offset * self.LYRIC_STEP,
+            )
+            self.canvas.itemconfigure(item, fill=color)
+
+    def _start_lyric_motion(self):
+        if self.lyric_job is None:
+            self._lyric_tick()
+
+    # Spring tuning: about 1% overshoot and settles in roughly a third of a second.
+    LYRIC_SPRING = 0.10
+    LYRIC_DAMPING = 0.55
+
+    def _lyric_tick(self):
+        self.lyric_job = None
+        try:
+            gap = self.lyric_focus_target - self.lyric_focus
+            if not self.owner.animations_enabled.get() or (
+                abs(gap) < 0.002 and abs(self.lyric_velocity) < 0.002
+            ):
+                self.lyric_focus = self.lyric_focus_target
+                self.lyric_velocity = 0.0
+            else:
+                self.lyric_velocity = (
+                    self.lyric_velocity * self.LYRIC_DAMPING
+                    + gap * self.LYRIC_SPRING
+                )
+                self.lyric_focus += self.lyric_velocity
+            self._place_lyrics()
+            if (
+                self.lyric_focus != self.lyric_focus_target
+                or self.lyric_velocity != 0.0
+            ):
+                self.lyric_job = self.window.after(16, self._lyric_tick)
+        except self.tk.TclError:
+            self.lyric_job = None
 
     def _draw(self, animate_lyrics=False):
         try:
@@ -2479,19 +2646,11 @@ class FullscreenLyricsView:
             ):
                 self._prepare_images(width, height)
 
-            for job in self.lyric_animation_jobs:
-                try:
-                    self.window.after_cancel(job)
-                except Exception:
-                    pass
-            self.lyric_animation_jobs.clear()
-            self.canvas.delete("all")
+            for item in self.canvas.find_all():
+                if "lyric" not in self.canvas.gettags(item):
+                    self.canvas.delete(item)
             self.canvas.create_image(
                 0, 0, anchor="nw", image=self.background_photo,
-            )
-            self.canvas.create_rectangle(
-                0, 0, width, height, fill="#050609", stipple="gray25",
-                outline="",
             )
 
             margin = int(width * 0.075)
@@ -2513,6 +2672,8 @@ class FullscreenLyricsView:
             )
 
             has_lyrics = bool(self.lyrics)
+            if not (has_lyrics and self.cover_photo is not None):
+                self._clear_lyric_items()
             left_width = int(width * 0.47)
             title_y = int(height * 0.29)
             cover_size = self.cover_photo.width() if self.cover_photo is not None else 0
@@ -2619,6 +2780,8 @@ class FullscreenLyricsView:
                 anchor="e", fill="#a6a6aa", font=("Segoe UI", 9),
             )
             self.window.bind("<space>", lambda _event: toggle_media_playback())
+            # Keep the lyric lines above the dimming layer drawn earlier.
+            self.canvas.tag_raise("lyric")
         except self.tk.TclError:
             pass
 

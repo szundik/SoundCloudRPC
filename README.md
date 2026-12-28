@@ -1,2 +1,55 @@
-# SoundCloudRPC
-Discord Rich Presence for SoundCloud playback
+<div align="center">
+
+# SoundCloud RPC
+
+**Your SoundCloud listening session, on your desktop and in Discord.**
+
+Show what you're playing, follow along with lyrics, and keep your music close in a compact floating window.
+
+[Features](#features) · [Getting started](#getting-started) · [Troubleshooting](#troubleshooting)
+
+</div>
+
+## Features
+
+- **Discord Rich Presence** shows the current track and playback state.
+- **Lyrics** display timed lines when available, with plain text as a fallback. Lyrics are provided by [LRCLIB](https://lrclib.net/).
+- **Fullscreen view** puts the cover and lyrics in a larger layout.
+- **Floating window** keeps the current track close while you use other apps.
+- **Notifications and tray controls** provide quick access on Windows.
+- **Firefox bridge** sends the current SoundCloud track to the desktop app over a local connection.
+
+Lyrics availability depends on the track and the lyrics service. Playback data is exchanged locally on `127.0.0.1:8765`.
+
+## Getting started
+
+The current desktop implementation targets Windows. You'll need Python, Firefox, the SoundCloud RPC Bridge extension, and the dependencies in `requirements.txt`. Discord needs to be running for Rich Presence.
+
+1. Install the Python dependencies in a virtual environment:
+
+   ```powershell
+   py -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   python -m pip install -r requirements.txt
+   ```
+
+2. To load the included extension temporarily, open `about:debugging` in Firefox, choose **This Firefox**, select **Load Temporary Add-on**, and choose `firefox-extension/manifest.json`. Firefox removes temporary add-ons when it closes.
+3. Run `python main.py`, open SoundCloud in Firefox, and play a track.
+4. Open lyrics from the app's tray menu or a track notification. The lyrics window can also be started with `python lyrics.py "artist" "title"`.
+
+## Controls
+
+Use the settings button in the lyrics window for display options and actions. `F5` retries the lyrics search, `F11` opens fullscreen, and `Ctrl+C` or `Ctrl+S` copies or saves available lyrics.
+
+## Troubleshooting
+
+- **No track appears:** make sure the Firefox extension is active on SoundCloud and the desktop app is running.
+- **Discord status is missing:** open Discord and allow a moment for the app to reconnect.
+- **Lyrics are missing:** try the search again from settings. Some tracks do not have lyrics available through LRCLIB.
+- **The app cannot connect:** check whether another application is already using local port `8765`.
+
+## Project layout
+
+`main.py` runs the desktop bridge and Discord integration. `lyrics.py` provides the lyrics interface. `bridge_server.py` receives playback information from the Firefox extension.
+
+`firefox-extension/` contains the bridge extension and its privacy notice. The desktop app can send track details to Discord and search LRCLIB for lyrics. It caches lyrics and cover artwork locally.

@@ -38,7 +38,7 @@ class DiscordRPC:
             print(f"❌ Discord RPC csatlakozási hiba: {error}")
             return False
 
-    async def update(self, song: Song) -> None:
+    async def update(self, song: Song) -> bool:
         """
         Frissíti a Discord Rich Presence-t az aktuális számmal.
         """
@@ -47,10 +47,10 @@ class DiscordRPC:
             connected = await self.connect()
 
             if not connected:
-                return
+                return False
 
         if self.rpc is None:
-            return
+            return False
 
         title = self._safe_text(song.title, "Unknown song")
         artist = self._safe_text(song.artist, "Unknown artist")
@@ -86,6 +86,7 @@ class DiscordRPC:
             )
 
             print("🎮 Discord RPC frissítve.")
+            return True
 
         except Exception as error:
             print(f"⚠️ Discord RPC frissítési hiba: {error}")
@@ -94,6 +95,7 @@ class DiscordRPC:
             # ezért a következő frissítésnél újracsatlakozunk.
             self.connected = False
             self.rpc = None
+            return False
 
     async def clear(self) -> None:
         """
