@@ -19,6 +19,7 @@ import tempfile
 import threading
 import time
 import queue
+import shutil
 
 # PyInstaller windowed builds have no console streams.  Keep startup logging
 # harmless when Lyrics.exe is launched without command-line arguments.
@@ -54,11 +55,17 @@ _SETTINGS_DEFAULTS = {
 
 
 def _lyrics_cache_path():
-    cache_root = Path(os.environ.get("LOCALAPPDATA", tempfile.gettempdir()))
+    if sys.platform.startswith("linux"):
+        cache_root = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    else:
+        cache_root = Path(os.environ.get("LOCALAPPDATA", tempfile.gettempdir()))
     return cache_root / "SoundCloudRPC" / "lyrics-cache.json"
 
 
 def _settings_path():
+    if sys.platform.startswith("linux"):
+        config_root = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+        return config_root / "SoundCloudRPC" / "settings.json"
     return _lyrics_cache_path().with_name("settings.json")
 
 
@@ -80,6 +87,27 @@ def save_settings(settings):
 
 
 def set_startup_shortcut(enabled):
+    if sys.platform.startswith("linux"):
+        config_root = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+        shortcut = config_root / "autostart" / "soundcloud-rpc.desktop"
+        if not enabled:
+            shortcut.unlink(missing_ok=True)
+            return
+        if getattr(sys, "frozen", False):
+            raise RuntimeError("Linux autostart requires a source installation")
+        def desktop_arg(value):
+            value = str(value).replace("%", "%%")
+            return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace('`', '\\`').replace('$', '\\$') + '"'
+        command = " ".join(desktop_arg(item) for item in (
+            sys.executable, Path(__file__).resolve().with_name("main.py"),
+        ))
+        shortcut.parent.mkdir(parents=True, exist_ok=True)
+        shortcut.write_text(
+            "[Desktop Entry]\nType=Application\nName=SoundCloud RPC\n"
+            f"Exec={command}\nTerminal=false\nX-GNOME-Autostart-enabled=true\n",
+            encoding="utf-8",
+        )
+        return
     startup = Path(os.environ.get("APPDATA", "")) / (
         "Microsoft/Windows/Start Menu/Programs/Startup"
     )
@@ -122,7 +150,7 @@ def set_startup_shortcut(enabled):
 
 
 def _artwork_cache_path(artist, title):
-    cache_root = Path(os.environ.get("LOCALAPPDATA", tempfile.gettempdir()))
+    cache_root = _lyrics_cache_path().parent.parent
     key = _lyrics_cache_key(artist, title)
     digest = hashlib.sha256(key.encode("utf-8")).hexdigest()
     return cache_root / "SoundCloudRPC" / "artwork-cache" / f"{digest}.cover"
@@ -865,7 +893,16 @@ def parse_synced_lyrics(lyrics):
 
 
 def toggle_media_playback():
-    """Send the Windows media Play/Pause key to the active media session."""
+    """Toggle playback through the platform's media session controls."""
+    if sys.platform.startswith("linux"):
+        playerctl = shutil.which("playerctl")
+        if not playerctl:
+            return False
+        try:
+            subprocess.Popen([playerctl, "play-pause"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return True
+        except OSError:
+            return False
     if sys.platform != "win32":
         return False
     try:
@@ -1217,7 +1254,7 @@ class LyricsWindow:
         ).pack(anchor="w", pady=(0, 4))
         self.setting_rows = []
         self._add_setting_row(
-            self.settings_body, "Windowszal indulás",
+            self.settings_body, "Indítás bejelentkezéskor",
             "A bridge automatikusan elindul bejelentkezéskor.",
             self.startup_setting, self._toggle_startup,
         )

@@ -1,5 +1,7 @@
 import asyncio
+import os
 from pathlib import Path
+import sys
 import threading
 import time
 from typing import Optional
@@ -10,7 +12,10 @@ from models import Song
 
 
 BASE_DIR = Path(__file__).resolve().parent
-CACHE_DIR = BASE_DIR / "cache"
+CACHE_DIR = (
+    Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "SoundCloudRPC" / "covers"
+    if sys.platform.startswith("linux") else BASE_DIR / "cache"
+)
 COVER_PATH = CACHE_DIR / "cover.jpg"
 _cover_lock = threading.Lock()
 _last_cover_url = None
