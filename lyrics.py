@@ -2683,21 +2683,23 @@ class FullscreenLyricsView:
             )
 
             has_lyrics = bool(self.lyrics)
-            if not (has_lyrics and self.cover_photo is not None):
+            if not has_lyrics:
                 self._clear_lyric_items()
             left_width = int(width * 0.47)
             title_y = int(height * 0.29)
             cover_size = self.cover_photo.width() if self.cover_photo is not None else 0
-            if has_lyrics and self.cover_photo is not None:
+            if has_lyrics:
                 cover_x = margin
                 cover_y = int(height * 0.16)
-                self.canvas.create_image(
-                    cover_x, cover_y, anchor="nw", image=self.cover_photo,
-                )
-                title_x = cover_x + cover_size + 26
+                if self.cover_photo is not None:
+                    self.canvas.create_image(
+                        cover_x, cover_y, anchor="nw", image=self.cover_photo,
+                    )
+                title_x = cover_x + cover_size + 26 if self.cover_photo is not None else margin
+                title_width = int(width * (0.22 if self.cover_photo is not None else 0.48))
                 self.canvas.create_text(
                     title_x, title_y, text=self.title[:38], anchor="w",
-                    fill="#ffffff", width=int(width * 0.22), justify="left",
+                    fill="#ffffff", width=title_width, justify="left",
                     font=("Segoe UI Semibold", 25, "bold"),
                 )
                 self.canvas.create_text(
