@@ -1,0 +1,67 @@
+"""Regression checks for playback state and lyrics caching."""
+
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import bridge_server
+import lyrics
+from main import should_refresh_presence
+
+
+class BridgeTests(unittest.TestCase):
+    def test_invalid_times_do_not_reach_playback(self):
+        client = bridge_server.app.test_client()
+        for value in ("NaN", "Infinity", -2, None):
+            response = client.post("/now-playing", json={
+                "source": "soundcloud", "title": "Test", "position": value,
+            })
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(client.get("/now-playing").json["position"], 0)
+
+    def test_wrong_source_is_rejected(self):
+        client = bridge_server.app.test_client()
+        response = client.post("/now-playing", json={"source": "other", "title": "Test"})
+        self.assertEqual(response.status_code, 403)
+
+
+class LyricsCacheTests(unittest.TestCase):
+    def test_completed_lyrics_survive_failed_or_duplicate_requests(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(lyrics, "_lyrics_cache_path", return_value=Path(folder) / "cache.json"):
+                self.assertTrue(lyrics.mark_lyrics_cache_pending("Artist", "Song"))
+                self.assertFalse(lyrics.mark_lyrics_cache_pending("Artist", "Song"))
+                result = {"plain": "Example"}
+                lyrics.save_lyrics_cache("Artist", "Song", result)
+                lyrics.save_lyrics_cache("Artist", "Song", None)
+                lyrics.clear_pending_lyrics_cache("Artist", "Song")
+                self.assertEqual(lyrics.load_lyrics_cache("Artist", "Song"), (True, result))
+
+    def test_failed_pending_request_can_be_retried(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(lyrics, "_lyrics_cache_path", return_value=Path(folder) / "cache.json"):
+                lyrics.mark_lyrics_cache_pending("Artist", "Song")
+                lyrics.clear_pending_lyrics_cache("Artist", "Song")
+                self.assertEqual(lyrics.load_lyrics_cache("Artist", "Song"), (False, None))
+
+
+class PlaybackTests(unittest.TestCase):
+    def test_fullscreen_focus_changes_at_the_timestamp(self):
+        window = object.__new__(lyrics.LyricsWindow)
+        window.lyric_times = [10, 20, 30]
+        lead = lyrics.SYNC_LEAD_SECONDS
+        self.assertEqual(window._lyric_focus(19.9 - lead), 0)
+        self.assertEqual(window._lyric_focus(20 - lead), 1)
+
+    def test_discord_refresh_respects_retry_and_heartbeat(self):
+        state = ("Song", "Artist", True, "Album")
+        self.assertTrue(should_refresh_presence(state, None, 1, 0, 0))
+        self.assertFalse(should_refresh_presence(state, state, 20, 1, 0))
+        self.assertTrue(should_refresh_presence(state, state, 31, 1, 0))
+        self.assertFalse(should_refresh_presence(state, None, 5, 0, 10))
+        self.assertTrue(should_refresh_presence(state, None, 10, 0, 10))
+
+
+if __name__ == "__main__":
+    unittest.main()

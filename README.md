@@ -50,6 +50,10 @@ Use the settings button in the lyrics window for display options and actions. `F
 - **Lyrics are missing:** try the search again from settings. Some tracks do not have lyrics available through LRCLIB.
 - **The app cannot connect:** check whether another application is already using local port `8765`.
 
+## Development checks
+
+Run the playback and caching regression checks from the project directory with `python -m unittest discover -s tests -v`. The checks use a temporary cache and do not require a SoundCloud session.
+
 ## Project layout
 
 `main.py` runs the desktop bridge and Discord integration. `lyrics.py` provides the lyrics interface. `bridge_server.py` receives playback information from the Firefox extension.
