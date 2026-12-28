@@ -226,3 +226,5 @@ __marimo__/
 preview-build/
 preview-dist/
 preview_entry.py
+release-build/
+release-dist/

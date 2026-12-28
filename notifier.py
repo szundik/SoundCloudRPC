@@ -10,9 +10,13 @@ from models import Song
 def open_lyrics(song: Song) -> None:
     try:
         if getattr(sys, "frozen", False):
-            # PyInstalleres SoundCloud.exe esetén
+            # Support both a combined folder and sibling PyInstaller folders.
             base_dir = Path(sys.executable).resolve().parent
-            lyrics_exe = base_dir / "Lyrics.exe"
+            candidates = (
+                base_dir / "Lyrics.exe",
+                base_dir.parent / "Lyrics" / "Lyrics.exe",
+            )
+            lyrics_exe = next((path for path in candidates if path.is_file()), candidates[0])
         else:
             # PyCharmból futtatva
             lyrics_exe = (

@@ -88,9 +88,15 @@ def set_startup_shortcut(enabled):
         shortcut.unlink(missing_ok=True)
         return
     if getattr(sys, "frozen", False):
-        target = Path(sys.executable).resolve().with_name("SoundCloud.exe")
-        if not target.exists():
-            target = Path(sys.executable).resolve()
+        base_dir = Path(sys.executable).resolve().parent
+        candidates = (
+            base_dir / "AppSoundCloud.exe",
+            base_dir / "SoundCloud.exe",
+            base_dir.parent / "AppSoundCloud" / "AppSoundCloud.exe",
+        )
+        target = next((path for path in candidates if path.is_file()), None)
+        if target is None:
+            raise FileNotFoundError("SoundCloud bridge executable not found")
         arguments = ""
         working_dir = str(target.parent)
     else:

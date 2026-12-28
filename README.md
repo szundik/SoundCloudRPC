@@ -37,6 +37,8 @@ The current desktop implementation targets Windows. You'll need Python, Firefox,
 3. Run `python main.py`, open SoundCloud in Firefox, and play a track.
 4. Open lyrics from the app's tray menu or a track notification. The lyrics window can also be started with `python lyrics.py "artist" "title"`.
 
+For a Windows PyInstaller build, keep the generated `AppSoundCloud` and `Lyrics` folders side by side, including each folder's `_internal` directory. Start `AppSoundCloud/AppSoundCloud.exe` for the bridge and tray app.
+
 ## Controls
 
 Use the settings button in the lyrics window for display options and actions. `F5` retries the lyrics search, `F11` opens fullscreen, and `Ctrl+C` or `Ctrl+S` copies or saves available lyrics.
