@@ -139,8 +139,7 @@ async def main() -> None:
                         song.artist,
                         song.title,
                     )
-                    if not cached:
-                        mark_lyrics_cache_pending(song.artist, song.title)
+                    if not cached and mark_lyrics_cache_pending(song.artist, song.title):
                         lyrics_task = asyncio.create_task(prefetch_lyrics(song))
                         lyrics_tasks.add(lyrics_task)
                         lyrics_task.add_done_callback(lyrics_tasks.discard)

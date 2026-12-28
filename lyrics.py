@@ -210,19 +210,40 @@ def _cache_file_lock():
 def mark_lyrics_cache_pending(artist, title):
     with _CACHE_LOCK, _cache_file_lock():
         cache = _read_lyrics_cache()
-        cache[_lyrics_cache_key(artist, title)] = {
+        key = _lyrics_cache_key(artist, title)
+        existing = cache.get(key)
+        if isinstance(existing, dict):
+            status = existing.get("status")
+            if status == "ready" and existing.get("result") is not None:
+                return False
+            try:
+                age = time.time() - float(existing.get("updated", 0))
+            except (TypeError, ValueError):
+                age = float("inf")
+            if (status == "pending" and age < _PENDING_CACHE_TTL_SECONDS) or (
+                status == "ready" and age < _NEGATIVE_CACHE_TTL_SECONDS
+            ):
+                return False
+        cache[key] = {
             "artist": artist,
             "title": title,
             "status": "pending",
             "updated": time.time(),
         }
         _write_lyrics_cache(cache)
+        return True
 
 
 def save_lyrics_cache(artist, title, result):
     with _CACHE_LOCK, _cache_file_lock():
         cache = _read_lyrics_cache()
-        cache[_lyrics_cache_key(artist, title)] = {
+        key = _lyrics_cache_key(artist, title)
+        existing = cache.get(key)
+        if (result is None and isinstance(existing, dict)
+                and existing.get("status") == "ready"
+                and existing.get("result") is not None):
+            return
+        cache[key] = {
             "artist": artist,
             "title": title,
             "status": "ready",
