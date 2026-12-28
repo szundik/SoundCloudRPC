@@ -4,4 +4,4 @@ pillow
 pypresence
 pystray
 requests
-win11toast
+win11toast; sys_platform == "win32"

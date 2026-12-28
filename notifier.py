@@ -1,8 +1,10 @@
 from pathlib import Path
 import subprocess
 import sys
+import shutil
 
-from win11toast import toast
+if sys.platform == "win32":
+    from win11toast import toast
 
 from models import Song
 
@@ -39,7 +41,7 @@ def open_lyrics(song: Song) -> None:
             ]
         else:
             pythonw = Path(sys.executable).with_name("pythonw.exe")
-            interpreter = pythonw if pythonw.exists() else Path(sys.executable)
+            interpreter = pythonw if sys.platform == "win32" and pythonw.exists() else Path(sys.executable)
             command = [
                 str(interpreter),
                 str(lyrics_exe),
@@ -49,7 +51,7 @@ def open_lyrics(song: Song) -> None:
 
         subprocess.Popen(
             command,
-            creationflags=subprocess.CREATE_NO_WINDOW,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
@@ -80,13 +82,16 @@ def notify(song: Song) -> None:
             if cover.exists():
                 image_path = str(cover)
 
-        toast(
-            "🎵 Now Playing",
-            message,
-            image=image_path,
-            duration="short",
-            on_click=lambda *_: open_lyrics(song),
-        )
+        if sys.platform == "win32":
+            toast(
+                "🎵 Now Playing", message, image=image_path, duration="short",
+                on_click=lambda *_: open_lyrics(song),
+            )
+        elif shutil.which("notify-send"):
+            command = ["notify-send", "Now Playing", message]
+            if image_path:
+                command.extend(["--icon", image_path])
+            subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     except Exception as error:
         print(

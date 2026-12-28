@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import threading
+import sys
 from typing import Callable, Optional
 
 import pystray
 from PIL import Image, ImageDraw
-from pystray import _win32 as _pystray_win32
-from pystray._util import win32 as _win32
+if sys.platform == "win32":
+    from pystray import _win32 as _pystray_win32
+    from pystray._util import win32 as _win32
 
 from models import Song
 
@@ -31,7 +33,8 @@ def _create_window_without_message_filter(self, atom):
 
 # Some Windows configurations deny ChangeWindowMessageFilterEx even though
 # the tray window itself can be created and used normally.
-_pystray_win32.Icon._create_window = _create_window_without_message_filter
+if sys.platform == "win32":
+    _pystray_win32.Icon._create_window = _create_window_without_message_filter
 
 
 class SoundCloudTray:
