@@ -1257,8 +1257,18 @@ class LyricsWindow:
         )
         self.artist_label.pack(fill="x", anchor="w", pady=(3, 0))
 
-        self.content = tk.Frame(self.outer, bg=c["panel"], padx=20, pady=16)
-        self.content.pack(fill="both", expand=True, pady=(0, 18))
+        self.content_shell = tk.Canvas(
+            self.outer, bg=c["background"], highlightthickness=0, bd=0,
+        )
+        self.content_shell.pack(fill="both", expand=True, pady=(0, 18))
+        self.content_card = self.content_shell.create_polygon(
+            0, 0, 1, 0, 1, 1, 0, 1, fill=c["panel"], outline="", smooth=True,
+        )
+        self.content = tk.Frame(self.content_shell, bg=c["panel"], padx=12, pady=8)
+        self.content_window = self.content_shell.create_window(
+            12, 12, anchor="nw", window=self.content,
+        )
+        self.content_shell.bind("<Configure>", self._resize_content_card)
         self.lyric_canvas = tk.Canvas(
             self.content, bg=c["panel"], highlightthickness=0, bd=0,
         )
@@ -1339,6 +1349,19 @@ class LyricsWindow:
         self.media_controls.trace_add("write", self._persist_settings)
 
         self.root.bind("<Configure>", self._resize_text)
+
+    def _resize_content_card(self, event):
+        width, height = max(1, event.width), max(1, event.height)
+        radius = min(20, width / 2, height / 2)
+        self.content_shell.coords(
+            self.content_card,
+            radius, 0, width - radius, 0, width, 0, width, radius,
+            width, height - radius, width, height, width - radius, height,
+            radius, height, 0, height, 0, height - radius, 0, radius, 0, 0,
+        )
+        self.content_shell.itemconfigure(
+            self.content_window, width=max(1, width - 24), height=max(1, height - 24),
+        )
 
     def _make_action_button(self, parent, text, command, primary=False):
         """Create a compact action button with a restrained hover animation."""
@@ -1897,6 +1920,8 @@ class LyricsWindow:
         self.text_frame.configure(bg=palette["background"])
         self.track_caption.configure(bg=palette["background"], fg=palette["accent"])
         self.controls.configure(bg=palette["background"])
+        self.content_shell.configure(bg=palette["background"])
+        self.content_shell.itemconfigure(self.content_card, fill=palette["panel"])
         self.content.configure(bg=palette["panel"])
         self.action_bar.configure(bg=palette["panel"])
         self.action_hint.configure(bg=palette["panel"], fg=palette["muted"])
