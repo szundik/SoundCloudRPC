@@ -2417,6 +2417,7 @@ class FullscreenLyricsView:
         self.lyric_job = None
         self._lyrics_center_x = 0
         self._lyrics_center_y = 0
+        self._lyrics_width = 0
         self._set_waveform(self.artist, self.title)
         self.update_track(
             owner.title, owner.artist, owner.artwork,
@@ -2558,6 +2559,7 @@ class FullscreenLyricsView:
             return
         self._lyrics_center_x = int(width * 0.77)
         self._lyrics_center_y = int(height * 0.47)
+        self._lyrics_width = int(width * 0.36)
         panel_top = int(height * 0.23)
         self.canvas.create_text(
             self._lyrics_center_x, panel_top,
@@ -2574,21 +2576,27 @@ class FullscreenLyricsView:
             self.canvas.delete("lyric")
             self.lyric_items = {}
             self.lyric_items_key = key
-            for index, line in enumerate(self.lyrics):
-                self.lyric_items[index] = self.canvas.create_text(
-                    self._lyrics_center_x, self._lyrics_center_y,
-                    text=line[:64], anchor="center", fill=self.LYRIC_NEAR,
-                    width=int(width * 0.36), justify="center",
-                    font=("Segoe UI", 15), tags=("lyric",),
-                )
             self.lyric_font_index = None
         self._place_lyrics()
 
     def _place_lyrics(self):
-        if not self.lyric_items:
+        if not self.lyrics or self.lyric_items_key is None:
             return
         focus = self.lyric_focus
         nearest = round(focus)
+        # A long track may contain hundreds of lines. Only keep nearby
+        # canvas items alive while the focus glides through the song.
+        visible = set(range(max(0, nearest - 4), min(len(self.lyrics), nearest + 5)))
+        for index in set(self.lyric_items) - visible:
+            self.canvas.delete(self.lyric_items.pop(index))
+        for index in sorted(visible - self.lyric_items.keys()):
+            self.lyric_items[index] = self.canvas.create_text(
+                self._lyrics_center_x, self._lyrics_center_y,
+                text=self.lyrics[index][:64], anchor="center", fill=self.LYRIC_NEAR,
+                width=self._lyrics_width, justify="center",
+                font=("Segoe UI", 15), tags=("lyric",),
+            )
+            self.lyric_font_index = None
         accent = self.colors["accent"]
         if nearest != self.lyric_font_index:
             self.lyric_font_index = nearest
