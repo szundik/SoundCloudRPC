@@ -2918,8 +2918,13 @@ class FloatingLyricsOverlay:
                      active_slot, colors, progress):
         artwork_key = id(artwork) if artwork is not None else None
         palette_key = tuple(sorted(colors.items()))
-        lyrics = [str(line) for line in (lyrics or []) if str(line).strip()]
-        has_lyrics = bool(lyrics)
+        # Preserve empty timed lines so active_slot still refers to the same
+        # timestamp after an instrumental break. A wholly empty set still
+        # collapses the overlay and cannot be expanded.
+        lyrics = [str(line) for line in (lyrics or [])]
+        has_lyrics = any(line.strip() for line in lyrics)
+        if not has_lyrics:
+            lyrics = []
         render_key = (
             title, artist, int(remaining), lyrics, active_slot, artwork_key,
             palette_key, self.expanded if has_lyrics else False,
