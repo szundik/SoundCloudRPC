@@ -2331,22 +2331,12 @@ class LyricsWindow:
                 )
 
     def _lyric_focus(self, position):
-        """Continuous line index: the whole part is the current line, and the
-        fraction is how far playback has moved toward the next line."""
+        """Return the active timed line; fullscreen animates between indices."""
         times = self.lyric_times
         if not times:
             return 0.0
         moment = max(0.0, position + SYNC_LEAD_SECONDS)
-        active = bisect_right(times, moment) - 1
-        if active < 0:
-            return 0.0
-        if active + 1 >= len(times):
-            return float(active)
-        span = times[active + 1] - times[active]
-        if span <= 0:
-            return float(active)
-        fraction = (moment - times[active]) / span
-        return active + min(1.0, max(0.0, fraction))
+        return float(max(0, bisect_right(times, moment) - 1))
 
     @staticmethod
     def _format_time(value):
