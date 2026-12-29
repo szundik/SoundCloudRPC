@@ -45,6 +45,7 @@ class SoundCloudTray:
         self._song: Optional[Song] = None
         self._lock = threading.Lock()
         self._ready = threading.Event()
+        self._available = False
         self._icon = pystray.Icon(
             "soundcloud-rpc",
             self._create_image(),
@@ -69,7 +70,7 @@ class SoundCloudTray:
         with self._lock:
             self._song = song if song and song.playing else None
 
-        if not self._ready.is_set():
+        if not self._ready.is_set() or not self._available:
             return
 
         if self._song is None:
@@ -83,11 +84,16 @@ class SoundCloudTray:
         self.update(None)
 
     def _run(self) -> None:
-        try:
+        def on_ready(_icon):
+            self._available = True
             self._ready.set()
-            self._icon.run()
+
+        try:
+            self._icon.run(setup=on_ready)
         except Exception as error:
             print(f"Tray icon cannot start: {error}")
+        finally:
+            self._available = False
             self._ready.set()
 
     def _handle_click(self, _icon, _item) -> None:
