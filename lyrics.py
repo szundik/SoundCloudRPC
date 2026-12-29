@@ -1357,6 +1357,18 @@ class LyricsWindow:
             12, 12, anchor="nw", window=self.content,
         )
         self.content_shell.bind("<Configure>", self._resize_content_card)
+        self.content_heading = tk.Frame(self.content, bg=c["panel"])
+        self.content_heading.pack(fill="x", padx=8, pady=(2, 0))
+        self.content_title = tk.Label(
+            self.content_heading, text="DALSZÖVEG", bg=c["panel"],
+            fg=c["foreground"], font=("Segoe UI", 9, "bold"), anchor="w",
+        )
+        self.content_title.pack(side="left")
+        self.content_detail = tk.Label(
+            self.content_heading, text="KERESÉS", bg=c["panel"],
+            fg=c["muted"], font=("Segoe UI", 8, "bold"), anchor="e",
+        )
+        self.content_detail.pack(side="right")
         self.lyric_canvas = tk.Canvas(
             self.content, bg=c["panel"], highlightthickness=0, bd=0,
         )
@@ -1788,6 +1800,7 @@ class LyricsWindow:
     def _show_loading(self):
         self.current_lyrics_result = None
         self.lyrics_service_unavailable = False
+        self.content_detail.configure(text="KERESÉS")
         self._set_action_buttons(False)
         self.lyric_canvas.pack_forget()
         self.plain_text.pack_forget()
@@ -2011,6 +2024,9 @@ class LyricsWindow:
         self.content_shell.configure(bg=palette["background"])
         self.content_shell.itemconfigure(self.content_card, fill=palette["panel"])
         self.content.configure(bg=palette["panel"])
+        self.content_heading.configure(bg=palette["panel"])
+        self.content_title.configure(bg=palette["panel"], fg=palette["foreground"])
+        self.content_detail.configure(bg=palette["panel"], fg=palette["muted"])
         self.action_bar.configure(bg=palette["panel"])
         self.action_hint.configure(bg=palette["panel"], fg=palette["muted"])
         self.lyric_canvas.configure(bg=palette["panel"])
@@ -2179,6 +2195,7 @@ class LyricsWindow:
             self.lyric_lines = [text for _, text in parsed]
             if self.lyric_lines:
                 self.mode = "synced"
+                self.content_detail.configure(text="IDŐZÍTETT")
                 self.last_line = None
                 self.lyric_canvas.pack(fill="both", expand=True)
                 self._render_current_line(0, animate=False)
@@ -2189,6 +2206,7 @@ class LyricsWindow:
 
         if result and result.get("plain"):
             self.mode = "plain"
+            self.content_detail.configure(text="TELJES SZÖVEG")
             self.duration_hint = result.get("duration")
             self.plain_text.configure(state="normal")
             self.plain_text.delete("1.0", "end")
@@ -2200,6 +2218,7 @@ class LyricsWindow:
             return
 
         self.mode = "empty"
+        self.content_detail.configure(text="NEM ELÉRHETŐ" if service_unavailable else "NINCS TALÁLAT")
         self.duration_hint = result.get("duration") if result else None
         empty_message = (
             "A DALSZÖVEG-SZOLGÁLTATÁS NEM ELÉRHETŐ"
