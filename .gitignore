@@ -228,3 +228,5 @@ preview-dist/
 preview_entry.py
 release-build/
 release-dist/
+release-next/
+build-next/
