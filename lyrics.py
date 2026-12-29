@@ -3020,7 +3020,9 @@ class FloatingLyricsOverlay:
             self.window.configure(bg=self.TRANSPARENT_KEY)
             self.canvas.configure(bg=self.TRANSPARENT_KEY)
             self.window.attributes("-transparentcolor", self.TRANSPARENT_KEY)
+            self._transparent_key_available = True
         except Exception:
+            self._transparent_key_available = False
             self.window.configure(bg=self.colors["background"])
             self.canvas.configure(bg=self.colors["background"])
 
@@ -3115,7 +3117,8 @@ class FloatingLyricsOverlay:
             self.window.geometry(f"{width}x{height}+{x}+{y}")
             self.canvas.configure(
                 width=width, height=height,
-                bg=self.TRANSPARENT_KEY,
+                bg=(self.TRANSPARENT_KEY if self._transparent_key_available
+                    else self.colors["background"]),
             )
             self.canvas.delete("all")
             for job in self.lyric_animation_jobs:
