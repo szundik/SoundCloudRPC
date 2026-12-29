@@ -3,7 +3,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import bridge_server
 import lyrics
@@ -27,6 +27,14 @@ class BridgeTests(unittest.TestCase):
 
 
 class LyricsCacheTests(unittest.TestCase):
+    def test_service_errors_are_not_treated_as_missing_lyrics(self):
+        for status, unavailable in ((404, False), (403, True)):
+            lyrics._LRCLIB_STATE.unavailable = False
+            response = Mock(status_code=status)
+            with patch.object(lyrics.requests, "get", return_value=response):
+                self.assertIsNone(lyrics._lrclib_get("https://example.invalid", {}, False))
+            self.assertEqual(lyrics._LRCLIB_STATE.unavailable, unavailable)
+
     def test_completed_lyrics_survive_failed_or_duplicate_requests(self):
         with tempfile.TemporaryDirectory() as folder:
             with patch.object(lyrics, "_lyrics_cache_path", return_value=Path(folder) / "cache.json"):

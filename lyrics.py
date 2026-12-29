@@ -417,6 +417,10 @@ def _lrclib_get(url, params, verbose):
         if response.status_code >= 500:
             _LRCLIB_STATE.unavailable = True
         if response.status_code != 200:
+            if response.status_code != 404:
+                # Only a genuine 404 means the song was not found. Other
+                # failures must not be cached as a missing lyric.
+                _LRCLIB_STATE.unavailable = True
             if verbose and response.status_code != 404:
                 print(f"⚠️ LRCLIB HTTP {response.status_code}")
             return None
