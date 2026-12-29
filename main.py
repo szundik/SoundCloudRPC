@@ -1,6 +1,10 @@
 import os
 import sys
 
+if sys.platform == "win32":
+    import truststore
+    truststore.inject_into_ssl()
+
 # PyInstaller windowed builds do not provide console streams.  Keep the
 # diagnostic prints harmless so the tray application can continue starting.
 for _name in ("stdout", "stderr"):

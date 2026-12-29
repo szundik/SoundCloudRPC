@@ -27,6 +27,10 @@ for _name in ("stdout", "stderr"):
     if getattr(sys, _name, None) is None:
         setattr(sys, _name, open(os.devnull, "w", encoding="utf-8"))
 
+if sys.platform == "win32":
+    import truststore
+    truststore.inject_into_ssl()
+
 import requests
 from PIL import Image, ImageDraw, ImageFilter, ImageOps, ImageTk
 
