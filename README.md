@@ -41,7 +41,11 @@ For a Windows PyInstaller build, keep the generated `AppSoundCloud` and `Lyrics`
 
 ### Linux (experimental)
 
-Install Python 3, its virtual environment and Tk packages, an X11-compatible tray environment, `notify-send` for notifications, and `playerctl` for playback control. Package names vary by distribution. In the project directory, create a virtual environment using `python3 -m venv .venv`, activate it with `source .venv/bin/activate`, and install dependencies with `python -m pip install -r requirements.txt`. Load the Firefox extension as described above, then run `python main.py`.
+Install Python 3, its virtual environment and Tk packages, an X11-compatible tray environment, `notify-send` for notifications, and `playerctl` for playback control. Package names vary by distribution. `zenity` enables graphical installation messages.
+
+Extract the release archive and run `bash install-linux.sh` from its directory. The installer creates a virtual environment in `~/.local/share/soundcloud-rpc` (or `$XDG_DATA_HOME/soundcloud-rpc`) and adds an application-menu entry. It will not overwrite an existing installation. Load the Firefox extension from the installed `firefox-extension` directory as described above.
+
+Alternatively, run from source: create a virtual environment using `python3 -m venv .venv`, activate it with `source .venv/bin/activate`, install dependencies with `python -m pip install -r requirements.txt`, and run `python main.py`.
 
 The source version supports autostart through the desktop's autostart directory. Linux automated checks run under a virtual X display. Desktop behavior, notification actions, and Wayland support still need testing on a real Linux session.
 
