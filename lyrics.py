@@ -1063,6 +1063,7 @@ class LyricsWindow:
         )
         self.settings_open = False
         self.settings_animation_job = None
+        self.header_animation_job = None
         self.overlay = None
         self.fullscreen_view = None
         self.closed = False
@@ -1614,6 +1615,28 @@ class LyricsWindow:
         self.root.title(f"{self.title} · SoundCloud Lyrics")
         self.title_label.config(text=self.title)
         self.artist_label.config(text=self.artist)
+        if self.header_animation_job is not None:
+            self.root.after_cancel(self.header_animation_job)
+            self.header_animation_job = None
+        if not self.animations_enabled.get():
+            self.title_label.configure(fg=self.colors["foreground"])
+            self.artist_label.configure(fg=self.colors["muted"])
+            return
+
+        def fade(frame=0):
+            self.header_animation_job = None
+            progress = min(1.0, frame / 10)
+            eased = 1 - (1 - progress) ** 3
+            self.title_label.configure(fg=_mix_hex(
+                self.colors["background"], self.colors["foreground"], eased,
+            ))
+            self.artist_label.configure(fg=_mix_hex(
+                self.colors["background"], self.colors["muted"], eased,
+            ))
+            if frame < 10 and not self.closed:
+                self.header_animation_job = self.root.after(20, lambda: fade(frame + 1))
+
+        fade()
 
     def _persist_settings(self, *_args):
         self.settings["keep_open"] = self.keep_open.get()
@@ -1743,6 +1766,11 @@ class LyricsWindow:
     def _toggle_animations(self):
         self._persist_settings()
         if not self.animations_enabled.get():
+            if self.header_animation_job is not None:
+                self.root.after_cancel(self.header_animation_job)
+                self.header_animation_job = None
+                self.title_label.configure(fg=self.colors["foreground"])
+                self.artist_label.configure(fg=self.colors["muted"])
             if self.settings_animation_job is not None:
                 self.root.after_cancel(self.settings_animation_job)
                 self.settings_animation_job = None

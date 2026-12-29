@@ -51,6 +51,13 @@ class LyricsWindowTests(unittest.TestCase):
                     "duration": 5, "playing": True,
                 })
                 self.assertEqual(window.last_line, 1)
+                # Disabling animation mid-transition restores readable colors.
+                window._set_track_header()
+                window.animations_enabled.set(False)
+                with patch.object(window, "_persist_settings"):
+                    window._toggle_animations()
+                self.assertIsNone(window.header_animation_job)
+                self.assertEqual(window.title_label.cget("fg"), window.colors["foreground"])
             finally:
                 window._close()
 
