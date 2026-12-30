@@ -36,4 +36,4 @@ def quote(value):
 entry = '[Desktop Entry]\nType=Application\nName=SoundCloud RPC\nComment=SoundCloud lyrics and Discord presence\nExec={} {}\nTerminal=false\nCategories=AudioVideo;Audio;\n'.format(quote(base / '.venv/bin/python'), quote(base / 'main.py'))
 (applications / 'soundcloud-rpc.desktop').write_text(entry, encoding='utf-8')
 PY
-message "A SoundCloud RPC települt. Indítsd el az alkalmazásmenüből, és telepítsd a Firefox-bővítményt a $INSTALL_DIR/firefox-extension mappából."
+message "A SoundCloud RPC települt. Indítsd el az alkalmazásmenüből. Firefoxban a Bővítmények és témák oldalon válaszd a fogaskerék > Kiegészítő telepítése fájlból lehetőséget, majd ezt: $INSTALL_DIR/firefox-extension/soundcloud-rpc-bridge-1.0.5-signed.xpi"

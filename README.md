@@ -69,3 +69,7 @@ Run the playback and caching regression checks from the project directory with `
 `main.py` runs the desktop bridge and Discord integration. `lyrics.py` provides the lyrics interface. `bridge_server.py` receives playback information from the Firefox extension.
 
 `firefox-extension/` contains the bridge extension and its privacy notice. The desktop app can send track details to Discord and search LRCLIB for lyrics. It caches lyrics and cover artwork locally.
+
+### Install the signed Firefox extension
+
+Open Firefox → Add-ons and themes → gear icon → Install Add-on From File, then select `firefox-extension/soundcloud-rpc-bridge-1.0.5-signed.xpi` from the installed application folder. Approve the Firefox prompt. The 1.0.5 extension is self-distributed; updates are not automatic unless an update service is configured.

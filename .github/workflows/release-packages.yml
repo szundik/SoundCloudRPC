@@ -1,0 +1,67 @@
+name: Release packages
+on:
+  push:
+    branches: [feature/clean-ui-refresh]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt pyinstaller
+      - run: python -m unittest discover -s tests -v
+      - shell: pwsh
+        run: |
+          python -m PyInstaller --noconfirm --distpath installer-build --workpath installer-work\bridge AppSoundCloud.spec
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m PyInstaller --noconfirm --distpath installer-build --workpath installer-work\lyrics Lyrics.spec
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\SoundCloudRPC.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test silent installation in temporary directory
+        shell: pwsh
+        run: |
+          $testDir = Join-Path $env:RUNNER_TEMP 'soundcloud-install-test'
+          $setup = Resolve-Path installer/output/SoundCloudRPC-Windows-Setup.exe
+          $p = Start-Process -FilePath $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=$testDir") -Wait -PassThru
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+          foreach ($item in @('AppSoundCloud/AppSoundCloud.exe','Lyrics/Lyrics.exe','firefox-extension/soundcloud-rpc-bridge-1.0.5-signed.xpi')) { if (-not (Test-Path (Join-Path $testDir $item))) { throw "Missing $item" } }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-setup
+          path: installer/output/SoundCloudRPC-Windows-Setup.exe
+          if-no-files-found: error
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb xauth
+      - run: python -m pip install -r requirements.txt
+      - run: xvfb-run -a python -m unittest discover -s tests -v
+      - name: Test Linux installation
+        run: |
+          export XDG_DATA_HOME="$(mktemp -d)"
+          unset DISPLAY WAYLAND_DISPLAY
+          bash install-linux.sh
+          test -x "$XDG_DATA_HOME/soundcloud-rpc/.venv/bin/python"
+          test -f "$XDG_DATA_HOME/applications/soundcloud-rpc.desktop"
+          cmp firefox-extension/soundcloud-rpc-bridge-1.0.5-signed.xpi "$XDG_DATA_HOME/soundcloud-rpc/firefox-extension/soundcloud-rpc-bridge-1.0.5-signed.xpi"
+      - name: Package Linux installer
+        run: |
+          mkdir -p package/SoundCloudRPC
+          cp *.py requirements.txt README.md install-linux.sh package/SoundCloudRPC/
+          cp -r firefox-extension package/SoundCloudRPC/
+          cd package && zip -qr ../SoundCloudRPC-Linux-Installer.zip SoundCloudRPC
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-installer
+          path: SoundCloudRPC-Linux-Installer.zip
+          if-no-files-found: error

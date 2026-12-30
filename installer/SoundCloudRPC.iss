@@ -33,6 +33,7 @@ Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{group}\SoundCloud RPC"; Filename: "{app}\AppSoundCloud\AppSoundCloud.exe"; WorkingDir: "{app}\AppSoundCloud"
 Name: "{group}\SoundCloud Lyrics"; Filename: "{app}\Lyrics\Lyrics.exe"; WorkingDir: "{app}\Lyrics"
+Name: "{group}\Firefox extension folder"; Filename: "{app}\firefox-extension"
 Name: "{autodesktop}\SoundCloud Lyrics"; Filename: "{app}\Lyrics\Lyrics.exe"; WorkingDir: "{app}\Lyrics"; Tasks: desktopicon
 Name: "{userstartup}\SoundCloud RPC"; Filename: "{app}\AppSoundCloud\AppSoundCloud.exe"; WorkingDir: "{app}\AppSoundCloud"; Tasks: startup
 Name: "{userstartup}\SoundCloud Lyrics"; Filename: "{app}\Lyrics\Lyrics.exe"; WorkingDir: "{app}\Lyrics"; Tasks: startup
