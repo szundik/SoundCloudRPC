@@ -53,11 +53,12 @@ jobs:
           bash install-linux.sh
           test -x "$XDG_DATA_HOME/soundcloud-rpc/.venv/bin/python"
           test -f "$XDG_DATA_HOME/applications/soundcloud-rpc.desktop"
+          test -x "$XDG_DATA_HOME/soundcloud-rpc/launch-linux.sh"
           cmp firefox-extension/soundcloud-rpc-bridge-1.0.5-signed.xpi "$XDG_DATA_HOME/soundcloud-rpc/firefox-extension/soundcloud-rpc-bridge-1.0.5-signed.xpi"
       - name: Package Linux installer
         run: |
           mkdir -p package/SoundCloudRPC
-          cp *.py requirements.txt README.md install-linux.sh package/SoundCloudRPC/
+          cp *.py requirements.txt README.md install-linux.sh launch-linux.sh package/SoundCloudRPC/
           cp -r firefox-extension package/SoundCloudRPC/
           cd package && zip -qr ../SoundCloudRPC-Linux-Installer.zip SoundCloudRPC
       - uses: actions/upload-artifact@v4

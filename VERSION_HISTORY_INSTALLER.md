@@ -5,3 +5,7 @@
 
 - Enforce Unix line endings for shell scripts in Git checkouts.
 
+
+## Linux launcher fix
+- Start the background bridge and Lyrics together from the application menu; log launch errors under the user's state directory.
+- Detect a missing signed Firefox extension before installation.
