@@ -104,10 +104,11 @@ class SoundCloudTray:
 
     @staticmethod
     def _create_image() -> Image.Image:
-        image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        # Render larger and downsample for clean edges on small panel icons.
+        image = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
         draw = ImageDraw.Draw(image)
-        draw.ellipse((1, 1, 63, 63), fill=(255, 85, 0, 255))
-        draw.ellipse((13, 26, 42, 50), fill="white")
-        draw.ellipse((27, 18, 51, 50), fill="white")
-        draw.rectangle((13, 38, 51, 50), fill="white")
-        return image
+        draw.ellipse((16, 16, 240, 240), fill=(255, 85, 0, 255))
+        draw.ellipse((52, 104, 168, 200), fill="white")
+        draw.ellipse((108, 72, 204, 200), fill="white")
+        draw.rectangle((52, 152, 204, 200), fill="white")
+        return image.resize((64, 64), Image.Resampling.LANCZOS)

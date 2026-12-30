@@ -38,7 +38,10 @@ class LinuxTests(unittest.TestCase):
         with patch.object(notifier.shutil, "which", return_value="/usr/bin/notify-send"), \
              patch.object(notifier.subprocess, "Popen") as launch:
             notifier.notify(Song("Song", "Artist", "Album", True))
-            self.assertEqual(launch.call_args.args[0][:2], ["notify-send", "Now Playing"])
+            args = launch.call_args.args[0]
+            self.assertEqual(args[0], "notify-send")
+            self.assertIn("--app-name=SoundCloud RPC", args)
+            self.assertIn("Now Playing", args)
 
     def test_cache_writes_from_multiple_processes(self):
         with tempfile.TemporaryDirectory() as folder:

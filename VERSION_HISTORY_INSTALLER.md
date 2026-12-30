@@ -9,3 +9,7 @@
 ## Linux launcher fix
 - Start the background bridge and Lyrics together from the application menu; log launch errors under the user's state directory.
 - Detect a missing signed Firefox extension before installation.
+
+## Linux notification and tray update
+- Identify Linux desktop notifications as SoundCloud RPC.
+- Refine the tray image and document Firefox DRM prompts.

@@ -33,7 +33,7 @@ The primary desktop target is Windows. You'll need Python, Firefox, the SoundClo
    python -m pip install -r requirements.txt
    ```
 
-2. To load the included extension temporarily, open `about:debugging` in Firefox, choose **This Firefox**, select **Load Temporary Add-on**, and choose `firefox-extension/manifest.json`. Firefox removes temporary add-ons when it closes.
+2. In Firefox, open **Add-ons and themes**, select the gear icon, choose **Install Add-on From File**, and select `firefox-extension/soundcloud-rpc-bridge-1.0.5-signed.xpi`.
 3. Run `python main.py`, open SoundCloud in Firefox, and play a track.
 4. Open lyrics from the app's tray menu or a track notification. The lyrics window can also be started with `python lyrics.py "artist" "title"`.
 
@@ -43,7 +43,7 @@ For a Windows PyInstaller build, keep the generated `AppSoundCloud` and `Lyrics`
 
 Install Python 3, its virtual environment and Tk packages, an X11-compatible tray environment, `notify-send` for notifications, and `playerctl` for playback control. Package names vary by distribution. `zenity` enables graphical installation messages.
 
-Extract the release archive and run `bash install-linux.sh` from its directory. The installer creates a virtual environment in `~/.local/share/soundcloud-rpc` (or `$XDG_DATA_HOME/soundcloud-rpc`) and adds an application-menu entry. It will not overwrite an existing installation. Load the Firefox extension from the installed `firefox-extension` directory as described above.
+Extract the release archive and run `bash install-linux.sh` from its directory. The installer creates a virtual environment in `~/.local/share/soundcloud-rpc` (or `$XDG_DATA_HOME/soundcloud-rpc`) and adds an application-menu entry. It will not overwrite an existing installation. Install the signed Firefox extension from the installed `firefox-extension` directory as described above. If Firefox asks to enable DRM for a protected track, enable DRM in Firefox and allow its media component to install; this is a Firefox setting, not a SoundCloud RPC setting.
 
 Alternatively, run from source: create a virtual environment using `python3 -m venv .venv`, activate it with `source .venv/bin/activate`, install dependencies with `python -m pip install -r requirements.txt`, and run `python main.py`.
 
