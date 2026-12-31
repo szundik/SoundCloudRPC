@@ -3381,6 +3381,28 @@ def main():
     if len(sys.argv) >= 3:
         target_artist = sys.argv[1]
         target_title = sys.argv[2]
+    elif sys.platform.startswith("linux"):
+        # Show a visible waiting window even before the first track arrives.
+        import tkinter as tk
+        waiting = tk.Tk()
+        waiting.title("SoundCloud Lyrics")
+        waiting.geometry("480x180")
+        waiting.configure(bg="#101218")
+        tk.Label(waiting, text="SoundCloud Lyrics", bg="#101218", fg="#ffffff", font=("Arial", 20, "bold")).pack(pady=(32, 12))
+        tk.Label(waiting, text="Várakozás a SoundCloud lejátszására…", bg="#101218", fg="#a8b8ce", font=("Arial", 11)).pack()
+        found = []
+        def poll_waiting():
+            current = get_current_song()
+            if current and current.get("artist") and current.get("title"):
+                found.append((str(current["artist"]).strip(), str(current["title"]).strip()))
+                waiting.destroy()
+            else:
+                waiting.after(1000, poll_waiting)
+        waiting.after(200, poll_waiting)
+        waiting.mainloop()
+        if not found:
+            return
+        target_artist, target_title = found[0]
     else:
         print("🔎 SoundCloud szám keresése...")
         while True:

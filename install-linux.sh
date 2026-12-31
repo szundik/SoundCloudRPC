@@ -14,24 +14,42 @@ message() {
 }
 trap 'message "A telepítés nem sikerült. Ellenőrizd a terminálban látható hibát."' ERR
 
-if [[ -e "$INSTALL_DIR" ]]; then
-    message "A SoundCloud RPC már telepítve van itt: $INSTALL_DIR. A meglévő telepítést nem módosítottuk."
-    exit 1
-fi
 python3 -c 'import tkinter, venv' || { message "A Python Tk és venv csomagokra szükség van."; exit 1; }
-if [[ ! -f "$SOURCE_DIR/firefox-extension/soundcloud-rpc-bridge-1.0.5-signed.xpi" ]]; then
-    message "A Mozilla által aláírt Firefox-bővítmény hiányzik. Töltsd le a SoundCloudRPC-Linux-Installer.zip csomagot a GitHub release Assets részéből."
-    exit 1
+if [[ -e "$INSTALL_DIR" ]]; then
+    BACKUP_DIR="$(mktemp -d "${INSTALL_DIR}-backup-XXXXXXXX")"
+    cp -a -- "$INSTALL_DIR/." "$BACKUP_DIR/"
+    printf 'A korábbi telepítés biztonsági másolata: %s\n' "$BACKUP_DIR"
 fi
 mkdir -p "$INSTALL_DIR" "$APPLICATIONS_DIR"
+python3 -m venv "$INSTALL_DIR/.venv"
+"$INSTALL_DIR/.venv/bin/python" -m pip install -r "$SOURCE_DIR/requirements.txt"
 for file in artwork.py bridge_server.py discord_rpc.py lyrics.py main.py media.py models.py notifier.py tray.py requirements.txt; do
     cp -- "$SOURCE_DIR/$file" "$INSTALL_DIR/$file"
 done
-cp -R -- "$SOURCE_DIR/firefox-extension" "$INSTALL_DIR/firefox-extension"
+mkdir -p "$INSTALL_DIR/firefox-extension"
+cp -R -- "$SOURCE_DIR/firefox-extension/." "$INSTALL_DIR/firefox-extension/"
+python3 - "$SOURCE_DIR" "$INSTALL_DIR" <<'PY'
+import hashlib, pathlib, sys, urllib.request
+source, target = map(pathlib.Path, sys.argv[1:])
+name = 'soundcloud-rpc-bridge-1.0.5-signed.xpi'
+expected = 'e9fc91062a5e8d4cf4bda4f49311bb9be68de6c1a2858072330d8bfb56aab02e'
+url = 'https://github.com/szundik/SoundCloudRPC/releases/download/v0.2.0-signed-addon-preview/' + name
+try:
+    with urllib.request.urlopen(url, timeout=20) as response:
+        data = response.read(2_000_001)
+    if hashlib.sha256(data).hexdigest() != expected:
+        raise ValueError('XPI checksum mismatch')
+    print('Signed Firefox extension downloaded and verified.')
+except Exception as error:
+    bundled = source / 'firefox-extension' / name
+    if not bundled.is_file() or hashlib.sha256(bundled.read_bytes()).hexdigest() != expected:
+        raise SystemExit(f'Could not obtain verified Firefox extension: {error}')
+    data = bundled.read_bytes()
+    print(f'Download unavailable; using verified bundled extension: {error}')
+(target / 'firefox-extension' / name).write_bytes(data)
+PY
 cp -- "$SOURCE_DIR/launch-linux.sh" "$INSTALL_DIR/launch-linux.sh"
 chmod +x "$INSTALL_DIR/launch-linux.sh"
-python3 -m venv "$INSTALL_DIR/.venv"
-"$INSTALL_DIR/.venv/bin/python" -m pip install -r "$INSTALL_DIR/requirements.txt"
 
 python3 - "$INSTALL_DIR" "$APPLICATIONS_DIR" <<'PY'
 from pathlib import Path

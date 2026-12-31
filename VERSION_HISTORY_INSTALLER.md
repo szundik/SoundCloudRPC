@@ -13,3 +13,8 @@
 ## Linux notification and tray update
 - Identify Linux desktop notifications as SoundCloud RPC.
 - Refine the tray image and document Firefox DRM prompts.
+
+## Linux updater and extension download
+- Back up existing installations before updating, refresh the application launcher, and keep user data.
+- Download and verify the signed extension, using the verified bundled copy if offline.
+- Show a waiting window before playback and avoid starting a second bridge when port 8765 is already in use.
