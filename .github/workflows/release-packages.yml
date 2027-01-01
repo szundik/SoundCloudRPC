@@ -66,6 +66,7 @@ jobs:
           backup=("$XDG_DATA_HOME"/soundcloud-rpc-backup-*)
           test -f "${backup[0]}/user-data-marker"
           grep -q 'launch-linux.sh' "$XDG_DATA_HOME/applications/soundcloud-rpc.desktop"
+          xvfb-run -a bash tests/app-menu-smoke.sh
       - name: Package Linux installer
         run: |
           mkdir -p package/SoundCloudRPC

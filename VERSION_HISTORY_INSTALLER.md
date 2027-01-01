@@ -37,3 +37,4 @@
 - Stop stale fullscreen motion and show a waiting state if player data becomes unavailable; resume when data returns.
 - Verify a real graphical Linux installation and subsequent update in an isolated CI directory.
 - Check that the packaged Linux desktop entry opens the graphical installer under a virtual display.
+- Test the installed Linux application-menu entry with both Lyrics and the local bridge in a private virtual display.
