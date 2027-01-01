@@ -37,6 +37,11 @@ class InstallerGuiTests(unittest.TestCase):
             self.assertIn("Sikeres", window.status.get())
             self.assertEqual(spawn.call_args.kwargs["env"]["SC_INSTALLER_GUI"], "1")
             self.assertEqual(spawn.call_args.args[0][0], "bash")
+            self.assertEqual(window.install_button.cget("text"), "Alkalmazás indítása")
+            with patch.dict(installer_gui.os.environ, {"XDG_DATA_HOME": "/tmp/soundcloud-test"}):
+                window.install_button.invoke()
+            self.assertEqual(spawn.call_args.args[0],
+                             [str(Path("/tmp/soundcloud-test") / "soundcloud-rpc" / "launch-linux.sh")])
 
     def test_installer_reports_failure_and_allows_retry(self):
         root = tk.Tk()

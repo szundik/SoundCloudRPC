@@ -97,7 +97,9 @@ class InstallerWindow:
                     self.progress.stop()
                     self.close_button.configure(state="normal")
                     if value == 0:
-                        self.status.set("Sikeres telepítés! Indítsd újra az alkalmazást.")
+                        self.status.set("Sikeres telepítés! Az alkalmazás indítható.")
+                        self.install_button.configure(text="Alkalmazás indítása",
+                                                      command=self.launch_app, state="normal")
                         self.write_log("\nFirefoxban a bővítményt a Bővítmények és témák → "
                                        "fogaskerék → Telepítés fájlból menüben hagyd jóvá.\n")
                     else:
@@ -108,6 +110,17 @@ class InstallerWindow:
             pass
         if self.running:
             self.root.after(100, self._drain_events)
+
+    def launch_app(self):
+        data_home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+        launcher = data_home / "soundcloud-rpc" / "launch-linux.sh"
+        try:
+            subprocess.Popen([str(launcher)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+            self.status.set("Az alkalmazás elindult. Ha már futott, indítsd újra a frissítéshez.")
+        except OSError as error:
+            self.status.set("Az indítás nem sikerült. A részleteket lásd lent.")
+            self.write_log(f"\nIndítási hiba: {error}\n")
 
     def close(self):
         if not self.running:
