@@ -26,6 +26,7 @@ jobs:
       - run: node tests/firefox_meter_browser.cjs
       - run: node --test tests/test_detached_probe.cjs tests/test_meter_client.cjs
       - run: node tests/firefox_detached_probe.cjs
+      - run: node tests/firefox_cross_origin_probe.cjs
   regression:
     strategy:
       fail-fast: false
