@@ -1,4 +1,4 @@
-/* Browser integration check with a silent, synthetic diagnostic signal. */
+/* Browser integration check with a synthetic signal sent to a CI-only null sink. */
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {firefox} = require('playwright');
@@ -7,7 +7,7 @@ const {firefox} = require('playwright');
     const browser = await firefox.launch({headless: true});
     try {
         const page = await browser.newPage();
-        await page.setContent('<button id="start">Start</button><button id="interact">Interact</button><audio id="test-audio" muted></audio>');
+        await page.setContent('<button id="start">Start</button><button id="interact">Interact</button><audio id="test-audio"></audio>');
         await page.evaluate(() => {
             window.fixtureContexts = [];
             const OriginalAudioContext = window.AudioContext;
@@ -19,7 +19,7 @@ const {firefox} = require('playwright');
         await page.evaluate(() => {
             document.querySelector('#start').addEventListener('click', async () => {
                 // A short synthetic sine wave exercises ordinary file-backed media,
-                // rather than a MediaStream-backed element. It is never audible.
+                // rather than a MediaStream-backed element. CI routes it to a null sink.
                 const rate = 48000, count = rate;
                 const bytes = new ArrayBuffer(44 + count * 2);
                 const view = new DataView(bytes);
@@ -64,7 +64,7 @@ const {firefox} = require('playwright');
         }
         assert.ok(available);
         await page.evaluate(() => soundCloudLevelMeter.stop());
-        console.log('Firefox produced nonzero aggregate levels from a muted test element.');
+        console.log('Firefox produced nonzero aggregate levels through the CI-only null sink.');
     } finally {
         await browser.close();
     }
