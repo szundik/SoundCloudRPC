@@ -35,8 +35,8 @@ Name: "{group}\SoundCloud RPC"; Filename: "{app}\AppSoundCloud\AppSoundCloud.exe
 Name: "{group}\SoundCloud Lyrics"; Filename: "{app}\Lyrics\Lyrics.exe"; WorkingDir: "{app}\Lyrics"
 Name: "{group}\Firefox extension folder"; Filename: "{app}\firefox-extension"
 Name: "{autodesktop}\SoundCloud Lyrics"; Filename: "{app}\Lyrics\Lyrics.exe"; WorkingDir: "{app}\Lyrics"; Tasks: desktopicon
-Name: "{userstartup}\SoundCloud RPC"; Filename: "{app}\AppSoundCloud\AppSoundCloud.exe"; WorkingDir: "{app}\AppSoundCloud"; Tasks: startup
-Name: "{userstartup}\SoundCloud Lyrics"; Filename: "{app}\Lyrics\Lyrics.exe"; WorkingDir: "{app}\Lyrics"; Tasks: startup
+Name: "{userstartup}\SoundCloudRPC"; Filename: "{app}\AppSoundCloud\AppSoundCloud.exe"; WorkingDir: "{app}\AppSoundCloud"; Tasks: startup
+Name: "{userstartup}\SoundCloudLyrics"; Filename: "{app}\Lyrics\Lyrics.exe"; WorkingDir: "{app}\Lyrics"; Tasks: startup
 
 [Run]
 Filename: "{app}\AppSoundCloud\AppSoundCloud.exe"; Description: "SoundCloud RPC indítása / Start SoundCloud RPC"; Flags: nowait postinstall skipifsilent

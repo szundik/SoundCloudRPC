@@ -116,15 +116,24 @@ def _startup_shortcut_path():
     return Path(appdata) / "Microsoft/Windows/Start Menu/Programs/Startup/SoundCloudRPC.lnk"
 
 
+def _startup_shortcut_paths():
+    primary = _startup_shortcut_path()
+    if sys.platform.startswith("linux"):
+        return (primary,)
+    # Older Inno Setup builds used a space in the bridge shortcut name.
+    return (primary, primary.with_name("SoundCloud RPC.lnk"))
+
+
 def startup_shortcut_exists():
     try:
-        return _startup_shortcut_path().is_file()
+        return any(path.is_file() for path in _startup_shortcut_paths())
     except OSError:
         return False
 
 
 def set_startup_shortcut(enabled):
-    shortcut = _startup_shortcut_path()
+    shortcuts = _startup_shortcut_paths()
+    shortcut = next((path for path in shortcuts if path.is_file()), shortcuts[0])
     if sys.platform.startswith("linux"):
         if not enabled:
             shortcut.unlink(missing_ok=True)
@@ -145,7 +154,8 @@ def set_startup_shortcut(enabled):
         )
         return
     if not enabled:
-        shortcut.unlink(missing_ok=True)
+        for path in shortcuts:
+            path.unlink(missing_ok=True)
         return
     if getattr(sys, "frozen", False):
         base_dir = Path(sys.executable).resolve().parent
@@ -1864,7 +1874,7 @@ class LyricsWindow:
             self.settings["launch_at_login"] = self.startup_setting.get()
             save_settings(self.settings)
         except Exception:
-            self.startup_setting.set(not self.startup_setting.get())
+            self.startup_setting.set(startup_shortcut_exists())
             self.status.config(text="●  AUTOMATIKUS INDÍTÁS HIBÁJA")
 
     def _toggle_media_control(self):
