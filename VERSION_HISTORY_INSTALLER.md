@@ -38,3 +38,6 @@
 - Verify a real graphical Linux installation and subsequent update in an isolated CI directory.
 - Check that the packaged Linux desktop entry opens the graphical installer under a virtual display.
 - Test the installed Linux application-menu entry with both Lyrics and the local bridge in a private virtual display.
+
+## Signed Firefox 1.0.7
+- Bundle the Mozilla-approved 1.0.7 add-on with the local level meter and verify its SHA-256 on Linux downloads.

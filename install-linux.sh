@@ -31,9 +31,9 @@ cp -R -- "$SOURCE_DIR/firefox-extension/." "$INSTALL_DIR/firefox-extension/"
 python3 - "$SOURCE_DIR" "$INSTALL_DIR" <<'PY'
 import hashlib, pathlib, sys, urllib.request
 source, target = map(pathlib.Path, sys.argv[1:])
-name = 'soundcloud-rpc-bridge-1.0.5-signed.xpi'
-expected = 'e9fc91062a5e8d4cf4bda4f49311bb9be68de6c1a2858072330d8bfb56aab02e'
-url = 'https://github.com/szundik/SoundCloudRPC/releases/download/v0.2.0-signed-addon-preview/' + name
+name = 'soundcloud-rpc-bridge-1.0.7-signed.xpi'
+expected = '0e4b8231a4dc424f5f6621f2f8db491bf9b8816a245fd4227d036dfd8b820643'
+url = 'https://raw.githubusercontent.com/szundik/SoundCloudRPC/feature/fullscreen-reactive-installer/firefox-extension/' + name
 try:
     with urllib.request.urlopen(url, timeout=20) as response:
         data = response.read(2_000_001)
@@ -60,4 +60,4 @@ def quote(value):
 entry = '[Desktop Entry]\nType=Application\nName=SoundCloud RPC\nComment=SoundCloud lyrics and Discord presence\nExec={}\nTerminal=false\nCategories=AudioVideo;Audio;\n'.format(quote(base / 'launch-linux.sh'))
 (applications / 'soundcloud-rpc.desktop').write_text(entry, encoding='utf-8')
 PY
-message "A SoundCloud RPC települt. Indítsd el az alkalmazásmenüből. Firefoxban a Bővítmények és témák oldalon válaszd a fogaskerék > Kiegészítő telepítése fájlból lehetőséget, majd ezt: $INSTALL_DIR/firefox-extension/soundcloud-rpc-bridge-1.0.5-signed.xpi"
+message "A SoundCloud RPC települt. Indítsd el az alkalmazásmenüből. Firefoxban a Bővítmények és témák oldalon válaszd a fogaskerék > Kiegészítő telepítése fájlból lehetőséget, majd ezt: $INSTALL_DIR/firefox-extension/soundcloud-rpc-bridge-1.0.7-signed.xpi"

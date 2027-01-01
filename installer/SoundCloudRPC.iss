@@ -27,7 +27,7 @@ Name: "desktopicon"; Description: "Asztali parancsikon / Desktop shortcut"; Flag
 [Files]
 Source: "..\installer-build\AppSoundCloud\*"; DestDir: "{app}\AppSoundCloud"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\installer-build\Lyrics\*"; DestDir: "{app}\Lyrics"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\firefox-extension\*"; DestDir: "{app}\firefox-extension"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\firefox-extension\soundcloud-rpc-bridge-1.0.7-signed.xpi"; DestDir: "{app}\firefox-extension"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
