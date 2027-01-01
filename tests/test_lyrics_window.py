@@ -1,16 +1,20 @@
 """Exercise track transitions in a real, hidden Tk window."""
 
 import time
+import threading
 import tkinter as tk
 import unittest
 from unittest.mock import MagicMock, patch
 
+import bridge_server
 import lyrics
+from werkzeug.serving import make_server
 
 
 class LyricsWindowTests(unittest.TestCase):
     def test_empty_track_followed_by_timed_lyrics(self):
         original_tk = tk.Tk
+        real_get_current_song = lyrics.get_current_song
 
         def hidden_root(*args, **kwargs):
             root = original_tk(*args, **kwargs)
@@ -51,8 +55,26 @@ class LyricsWindowTests(unittest.TestCase):
                     "duration": 5, "playing": True,
                 })
                 self.assertEqual(window.last_line, 1)
+                # Exercise a separate loopback bridge; never touch the user's live port.
+                server = make_server("127.0.0.1", 0, bridge_server.app)
+                worker = threading.Thread(target=server.serve_forever, daemon=True)
+                worker.start()
+                self.addCleanup(worker.join, 2)
+                self.addCleanup(server.server_close)
+                self.addCleanup(server.shutdown)
+                url = f"http://127.0.0.1:{server.server_port}/now-playing"
+                levels = [i / 12 for i in range(12)]
+                sent = lyrics.requests.post(url, json={
+                    "source": "soundcloud", "title": "Timed", "artist": "Artist",
+                    "position": 3, "duration": 5, "playing": True, "audio_levels": levels,
+                }, timeout=2)
+                self.assertEqual(sent.status_code, 200)
+                with patch.object(lyrics, "BRIDGE_URL", url):
+                    snapshot = real_get_current_song()
                 view = MagicMock()
                 window.fullscreen_view = view
+                window._update_player_state(snapshot)
+                self.assertEqual(view.update_track.call_args.args[-1], levels)
                 window._update_player_state(None)
                 self.assertFalse(window.is_playing)
                 self.assertIn("VÁRAKOZÁS", window.status.cget("text"))
