@@ -55,6 +55,21 @@ class LyricsCacheTests(unittest.TestCase):
 
 
 class PlaybackTests(unittest.TestCase):
+    def test_audio_levels_are_bounded_and_invalid_values_ignored(self):
+        from bridge_server import _audio_levels, app
+        self.assertEqual(_audio_levels([-1, 2] + [0.5] * 10), [0.0, 1.0] + [0.5] * 10)
+        self.assertIsNone(_audio_levels([float("nan")] * 12))
+        self.assertIsNone(_audio_levels([True] * 12))
+        self.assertIsNone(_audio_levels([0.5] * 13))
+        with app.test_client() as client:
+            data = {"source": "soundcloud", "title": "Test", "artist": "Artist",
+                    "audio_levels": [0.3] * 12}
+            self.assertEqual(client.post("/now-playing", json=data).status_code, 200)
+            self.assertEqual(client.get("/now-playing").get_json()["audio_levels"], [0.3] * 12)
+            data["audio_levels"] = ["bad"] * 12
+            client.post("/now-playing", json=data)
+            self.assertNotIn("audio_levels", client.get("/now-playing").get_json())
+
     def test_fullscreen_focus_changes_at_the_timestamp(self):
         window = object.__new__(lyrics.LyricsWindow)
         window.lyric_times = [10, 20, 30]

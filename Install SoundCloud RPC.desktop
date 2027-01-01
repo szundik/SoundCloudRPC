@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install SoundCloud RPC
+Comment=Install or update SoundCloud RPC
+Exec=python3 -c "import os,runpy,sys,urllib.parse; p=urllib.parse.urlparse(sys.argv[1]); runpy.run_path(os.path.join(os.path.dirname(urllib.parse.unquote(p.path)), 'install-linux-gui.py'), run_name='__main__')" %k
+Terminal=false
+Icon=system-software-install
+Categories=Settings;

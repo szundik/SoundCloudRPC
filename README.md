@@ -43,7 +43,7 @@ For a Windows PyInstaller build, keep the generated `AppSoundCloud` and `Lyrics`
 
 Install Python 3, its virtual environment and Tk packages, an X11-compatible tray environment, `notify-send` for notifications, and `playerctl` for playback control. Package names vary by distribution. `zenity` enables graphical installation messages.
 
-Extract the release archive and run `bash install-linux.sh` from its directory. The installer creates a virtual environment in `~/.local/share/soundcloud-rpc` (or `$XDG_DATA_HOME/soundcloud-rpc`) and adds an application-menu entry. When updating an existing installation, it first copies it to a sibling `soundcloud-rpc-backup-*` directory. The signed Firefox extension is downloaded and verified, with a verified bundled copy as an offline fallback. Install it from the installed `firefox-extension` directory as described above; Firefox still asks for confirmation. Restart the old bridge after updating. If Firefox asks to enable DRM for a protected track, enable DRM in Firefox and allow its media component to install; this is a Firefox setting, not a SoundCloud RPC setting.
+Extract the release archive and open **Install SoundCloud RPC** in the extracted folder for the graphical installer. Your file manager may ask you to trust or run the launcher. Python 3 and Tk are required to show the wizard. Alternatively, run `bash install-linux.sh` from that folder. The installer creates a virtual environment in `~/.local/share/soundcloud-rpc` (or `$XDG_DATA_HOME/soundcloud-rpc`) and adds an application-menu entry. When updating an existing installation, it first copies it to a sibling `soundcloud-rpc-backup-*` directory. The signed Firefox extension is downloaded and verified, with a verified bundled copy as an offline fallback. Install it from the installed `firefox-extension` directory as described above; Firefox still asks for confirmation. Restart the old bridge after updating. If Firefox asks to enable DRM for a protected track, enable DRM in Firefox and allow its media component to install; this is a Firefox setting, not a SoundCloud RPC setting.
 
 Alternatively, run from source: create a virtual environment using `python3 -m venv .venv`, activate it with `source .venv/bin/activate`, install dependencies with `python -m pip install -r requirements.txt`, and run `python main.py`.
 
@@ -52,6 +52,8 @@ The source version supports autostart through the desktop's autostart directory.
 ## Controls
 
 Use the settings button in the lyrics window for display options and actions. `F5` retries the lyrics search, `F11` opens fullscreen, and `Ctrl+C` or `Ctrl+S` copies or saves available lyrics.
+
+The fullscreen waveform can animate during playback. When a compatible bridge and browser extension provide live aggregate audio levels, its bars respond to those levels; otherwise it uses a decorative animation. The level meter is local-only, does not use a microphone or record audio, and may be unavailable for protected media or browser restrictions. The bundled signed 1.0.5 extension does not provide levels; a signed 1.0.7 or later is needed for audio-reactive behavior. The waveform animation can be disabled in settings.
 
 ## Troubleshooting
 

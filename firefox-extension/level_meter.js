@@ -1,0 +1,85 @@
+/* Local-only, best-effort visualizer. Never records or transmits audio. */
+const soundCloudLevelMeter = (() => {
+    let audio = null;
+    let context = null;
+    let stream = null;
+    let analyser = null;
+    let samples = null;
+    let retryAfter = 0;
+    let silentReads = 0;
+
+    function dispose() {
+        if (stream) {
+            for (const track of stream.getTracks()) track.stop();
+        }
+        if (context) context.close().catch(() => {});
+        audio = context = stream = analyser = samples = null;
+        silentReads = 0;
+    }
+
+    function resume() {
+        if (context && context.state === "suspended") {
+            context.resume().catch(() => {});
+        }
+    }
+
+    function attach(element) {
+        if (Date.now() < retryAfter) return;
+        dispose();
+        try {
+            const capture = element.captureStream || element.mozCaptureStream;
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (!capture || !AudioContext) throw new Error("Media capture unavailable");
+            stream = capture.call(element);
+            if (!stream.getAudioTracks().length) throw new Error("No capturable audio track");
+            context = new AudioContext();
+            const source = context.createMediaStreamSource(stream);
+            analyser = context.createAnalyser();
+            analyser.fftSize = 256;
+            analyser.smoothingTimeConstant = 0.65;
+            source.connect(analyser);
+            // A silent output keeps the graph active without duplicating playback.
+            const silent = context.createGain();
+            silent.gain.value = 0;
+            analyser.connect(silent);
+            silent.connect(context.destination);
+            samples = new Uint8Array(analyser.frequencyBinCount);
+            audio = element;
+            resume();
+        } catch (_error) {
+            dispose();
+            retryAfter = Date.now() + 5000;
+        }
+    }
+
+    function read() {
+        const element = Array.from(document.querySelectorAll("audio"))
+            .find(item => !item.paused && !item.ended);
+        if (!element) {
+            if (audio) dispose();
+            return null;
+        }
+        if (element !== audio) attach(element);
+        if (!analyser || !context || context.state !== "running") return null;
+        analyser.getByteFrequencyData(samples);
+        const result = [];
+        // 12 broad frequency bands; these are display levels, never raw samples.
+        for (let band = 0; band < 12; band++) {
+            const from = Math.floor(band * samples.length / 12);
+            const to = Math.max(from + 1, Math.floor((band + 1) * samples.length / 12));
+            let total = 0;
+            for (let i = from; i < to; i++) total += samples[i];
+            result.push(Math.round(total / (to - from)) / 255);
+        }
+        // A protected, muted or inaccessible stream may expose only zeroes.
+        // After a short grace period let the UI use its decorative fallback.
+        silentReads = result.every(value => value === 0) ? silentReads + 1 : 0;
+        if (silentReads >= 6) return null;
+        return result;
+    }
+
+    document.addEventListener("pointerdown", resume, {passive: true});
+    document.addEventListener("keydown", resume, {passive: true});
+    window.addEventListener("pagehide", dispose, {once: true});
+    return {read, stop: dispose};
+})();

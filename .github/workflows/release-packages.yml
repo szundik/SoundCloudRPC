@@ -1,7 +1,7 @@
 name: Release packages
 on:
   push:
-    branches: [feature/clean-ui-refresh]
+    branches: [feature/clean-ui-refresh, feature/fullscreen-reactive-installer]
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,6 +14,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt pyinstaller
+      - run: node --test tests/test_level_meter.cjs
       - run: python -m unittest discover -s tests -v
       - shell: pwsh
         run: |
@@ -43,9 +44,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb xauth
+      - run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb xauth desktop-file-utils
       - run: python -m pip install -r requirements.txt
+      - run: node --test tests/test_level_meter.cjs
       - run: xvfb-run -a python -m unittest discover -s tests -v
+      - run: desktop-file-validate 'Install SoundCloud RPC.desktop'
       - name: Test Linux installation
         run: |
           export XDG_DATA_HOME="$(mktemp -d)"
@@ -64,7 +67,8 @@ jobs:
       - name: Package Linux installer
         run: |
           mkdir -p package/SoundCloudRPC
-          cp *.py requirements.txt README.md install-linux.sh launch-linux.sh package/SoundCloudRPC/
+          cp *.py requirements.txt README.md install-linux.sh launch-linux.sh 'Install SoundCloud RPC.desktop' package/SoundCloudRPC/
+          chmod +x 'package/SoundCloudRPC/Install SoundCloud RPC.desktop'
           cp -r firefox-extension package/SoundCloudRPC/
           cd package && zip -qr ../SoundCloudRPC-Linux-Installer.zip SoundCloudRPC
       - uses: actions/upload-artifact@v4

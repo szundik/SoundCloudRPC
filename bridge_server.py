@@ -38,6 +38,24 @@ def _playback_seconds(value: Any) -> float:
     return max(0.0, value) if math.isfinite(value) else 0.0
 
 
+def _audio_levels(value: Any) -> list[float] | None:
+    """Accept only a small, bounded set of aggregate visualization levels."""
+    if not isinstance(value, list) or len(value) != 12:
+        return None
+    result = []
+    for level in value:
+        if isinstance(level, bool) or not isinstance(level, (int, float)):
+            return None
+        try:
+            level = float(level)
+        except (OverflowError, ValueError):
+            return None
+        if not math.isfinite(level):
+            return None
+        result.append(max(0.0, min(1.0, level)))
+    return result
+
+
 @app.post("/now-playing")
 def now_playing():
     global _current_song, _last_update
@@ -89,6 +107,10 @@ def now_playing():
             data.get("page_url", "")
         ).strip(),
     }
+
+    levels = _audio_levels(data.get("audio_levels"))
+    if levels is not None:
+        cleaned_data["audio_levels"] = levels
 
     with _lock:
         _current_song = cleaned_data

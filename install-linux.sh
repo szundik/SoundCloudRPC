@@ -6,7 +6,7 @@ INSTALL_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/soundcloud-rpc"
 APPLICATIONS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 
 message() {
-    if command -v zenity >/dev/null 2>&1 && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+    if [[ "${SC_INSTALLER_GUI:-0}" != 1 ]] && command -v zenity >/dev/null 2>&1 && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
         zenity --info --title="SoundCloud RPC" --text="$1" 2>/dev/null || true
     else
         printf '%s\n' "$1"

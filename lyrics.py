@@ -54,6 +54,8 @@ _SETTINGS_DEFAULTS = {
     "launch_at_login": False,
     "floating_transparent": False,
     "animations": True,
+    "wave_animation": True,
+    "fullscreen_topmost": True,
     "claude_version": True,
 }
 
@@ -1066,6 +1068,12 @@ class LyricsWindow:
         self.animations_enabled = tk.BooleanVar(
             master=self.root, value=self.settings["animations"],
         )
+        self.wave_animation = tk.BooleanVar(
+            master=self.root, value=self.settings["wave_animation"],
+        )
+        self.fullscreen_topmost = tk.BooleanVar(
+            master=self.root, value=self.settings["fullscreen_topmost"],
+        )
         self.claude_version = tk.BooleanVar(
             master=self.root, value=self.settings["claude_version"],
         )
@@ -1253,10 +1261,33 @@ class LyricsWindow:
         self.settings_panel = tk.Frame(self.outer, bg=c["background"], height=0)
         self.settings_panel.pack(fill="x", pady=(8, 0))
         self.settings_panel.pack_propagate(False)
-        self.settings_body = tk.Frame(
-            self.settings_panel, bg=c["panel"], padx=16, pady=10,
+        self.settings_scrollbar = tk.Scrollbar(self.settings_panel, orient="vertical", width=10)
+        self.settings_scrollbar.pack(side="right", fill="y")
+        self.settings_canvas = tk.Canvas(
+            self.settings_panel, bg=c["panel"], highlightthickness=0, bd=0,
+            yscrollcommand=self.settings_scrollbar.set,
         )
-        self.settings_body.pack(fill="x")
+        self.settings_canvas.pack(side="left", fill="both", expand=True)
+        self.settings_scrollbar.configure(command=self.settings_canvas.yview)
+        self.settings_body = tk.Frame(
+            self.settings_canvas, bg=c["panel"], padx=16, pady=10,
+        )
+        self.settings_canvas_window = self.settings_canvas.create_window(
+            0, 0, anchor="nw", window=self.settings_body,
+        )
+        self.settings_body.bind(
+            "<Configure>", lambda _event: self.settings_canvas.configure(
+                scrollregion=self.settings_canvas.bbox("all"),
+            ),
+        )
+        self.settings_canvas.bind(
+            "<Configure>", lambda event: self.settings_canvas.itemconfigure(
+                self.settings_canvas_window, width=event.width,
+            ),
+        )
+        self.root.bind("<Configure>", self._resize_settings_panel, add="+")
+        for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            self.root.bind_all(sequence, self._scroll_settings, add="+")
         tk.Label(
             self.settings_body, text="BEÁLLÍTÁSOK", bg=c["panel"],
             fg=c["accent"], font=("Segoe UI", 9, "bold"),
@@ -1286,6 +1317,16 @@ class LyricsWindow:
             self.settings_body, "Finom animációk",
             "Sorváltáskor és a kezelőfelületen animációkat használ.",
             self.animations_enabled, self._toggle_animations,
+        )
+        self._add_setting_row(
+            self.settings_body, "Hullám animáció",
+            "Zenére reagál, ha a bővítmény küld hangszinteket.",
+            self.wave_animation, self._persist_settings,
+        )
+        self._add_setting_row(
+            self.settings_body, "Fullscreen mindig felül",
+            "A teljes képernyős nézet más ablakok felett marad.",
+            self.fullscreen_topmost, self._toggle_fullscreen_topmost,
         )
         self.action_section = tk.Frame(self.settings_body, bg=c["panel"])
         self.action_section.pack(fill="x", pady=(10, 0))
@@ -1325,6 +1366,8 @@ class LyricsWindow:
         self.media_controls.trace_add("write", self._refresh_setting_checks)
         self.floating_transparent.trace_add("write", self._refresh_setting_checks)
         self.animations_enabled.trace_add("write", self._refresh_setting_checks)
+        self.wave_animation.trace_add("write", self._refresh_setting_checks)
+        self.fullscreen_topmost.trace_add("write", self._refresh_setting_checks)
         self.startup_setting.trace_add("write", self._refresh_setting_checks)
         self.claude_version.trace_add("write", self._refresh_setting_checks)
 
@@ -1651,6 +1694,8 @@ class LyricsWindow:
         self.settings["media_controls"] = self.media_controls.get()
         self.settings["floating_transparent"] = self.floating_transparent.get()
         self.settings["animations"] = self.animations_enabled.get()
+        self.settings["wave_animation"] = self.wave_animation.get()
+        self.settings["fullscreen_topmost"] = self.fullscreen_topmost.get()
         self.settings["claude_version"] = self.claude_version.get()
         try:
             save_settings(self.settings)
@@ -1729,7 +1774,7 @@ class LyricsWindow:
 
     def _animate_settings_panel(self, frame=0):
         start = self.settings_panel.winfo_height()
-        target = self.settings_body.winfo_reqheight() if self.settings_open else 0
+        target = self._settings_panel_height() if self.settings_open else 0
         if not self.animations_enabled.get():
             self.settings_panel.configure(height=max(0, target))
             self.settings_animation_job = None
@@ -1751,6 +1796,26 @@ class LyricsWindow:
         else:
             self.settings_animation_job = None
 
+    def _settings_panel_height(self):
+        return min(self.settings_body.winfo_reqheight(), max(150, self.root.winfo_height() - 150))
+
+    def _resize_settings_panel(self, event):
+        if (event.widget is self.root and self.settings_open
+                and self.settings_animation_job is None):
+            self.settings_panel.configure(height=self._settings_panel_height())
+
+    def _scroll_settings(self, event):
+        if not self.settings_open:
+            return None
+        widget = event.widget
+        while widget is not None and widget is not self.settings_panel:
+            widget = getattr(widget, "master", None)
+        if widget is None:
+            return None
+        direction = -1 if getattr(event, "num", None) == 4 or getattr(event, "delta", 0) > 0 else 1
+        self.settings_canvas.yview_scroll(direction, "units")
+        return "break"
+
     def _toggle_startup(self):
         try:
             set_startup_shortcut(self.startup_setting.get())
@@ -1770,6 +1835,14 @@ class LyricsWindow:
         self._persist_settings()
         if self.overlay is not None:
             self.overlay.set_transparent(self.floating_transparent.get())
+
+    def _toggle_fullscreen_topmost(self):
+        self._persist_settings()
+        if self.fullscreen_view is not None:
+            try:
+                self.fullscreen_view.window.attributes("-topmost", self.fullscreen_topmost.get())
+            except self.tk.TclError:
+                pass
 
     def _toggle_animations(self):
         self._persist_settings()
@@ -2096,6 +2169,7 @@ class LyricsWindow:
             bg=palette["accent"], activebackground=palette["accent"],
         )
         self.settings_panel.configure(bg=palette["background"])
+        self.settings_canvas.configure(bg=palette["panel"])
         self.settings_body.configure(bg=palette["panel"])
         self.action_section.configure(bg=palette["panel"])
         self.action_separator.configure(bg=palette["muted"])
@@ -2496,6 +2570,7 @@ class LyricsWindow:
                     self.title, self.artist, self.artwork,
                     position, duration, remaining, ratio, playing,
                     self.colors, fullscreen_lines, fullscreen_focus,
+                    current.get("audio_levels"),
                 )
 
     def _lyric_focus(self, position):
@@ -2532,7 +2607,7 @@ class FullscreenLyricsView:
         self.tk = owner.tk
         self.window = self.tk.Toplevel(owner.root)
         self.window.configure(bg="#050608")
-        self.window.attributes("-topmost", True)
+        self.window.attributes("-topmost", owner.fullscreen_topmost.get())
         try:
             self.window.attributes("-fullscreen", True)
         except self.tk.TclError:
@@ -2566,6 +2641,12 @@ class FullscreenLyricsView:
         self.prepared_artwork_key = None
         self.render_key = None
         self.waveform = []
+        self.audio_levels = None
+        self.wave_envelope = [0.0] * 12
+        self.wave_items = []
+        self.wave_geometry = None
+        self.wave_job = None
+        self.wave_was_moving = False
         self.lyric_focus = 0.0
         self.lyric_focus_target = 0.0
         self.lyric_velocity = 0.0
@@ -2582,8 +2663,15 @@ class FullscreenLyricsView:
             0.0, 0.0, 0.0, 0.0, False, owner.colors, [], 0,
         )
         self.window.focus_force()
+        self._wave_tick()
 
     def close(self):
+        if self.wave_job is not None:
+            try:
+                self.window.after_cancel(self.wave_job)
+            except self.tk.TclError:
+                pass
+            self.wave_job = None
         if self.lyric_job is not None:
             try:
                 self.window.after_cancel(self.lyric_job)
@@ -2602,6 +2690,7 @@ class FullscreenLyricsView:
         self._draw()
 
     def _set_waveform(self, artist, title):
+        self.wave_envelope = [0.0] * 12
         seed = int(hashlib.sha256(
             f"{artist}\n{title}".encode("utf-8"),
         ).hexdigest()[:8], 16)
@@ -2610,9 +2699,39 @@ class FullscreenLyricsView:
             for index in range(72)
         ]
 
+    def _wave_tick(self):
+        self.wave_job = None
+        try:
+            moving = (self.playing and self.owner.animations_enabled.get()
+                      and self.owner.wave_animation.get())
+            if self.wave_geometry and (moving or self.wave_was_moving):
+                left, center, height, step, width = self.wave_geometry
+                phase = time.monotonic() * 2.4
+                levels = self.audio_levels if moving else None
+                if levels is not None:
+                    self.wave_envelope = [
+                        old * 0.65 + new * 0.35
+                        for old, new in zip(self.wave_envelope, levels)
+                    ]
+                for index, (item, value) in enumerate(zip(self.wave_items, self.waveform)):
+                    if levels is not None:
+                        level = self.wave_envelope[index % len(self.wave_envelope)]
+                        factor = 0.35 + 0.95 * level
+                    else:
+                        # Without browser levels use a clearly documented decorative fallback.
+                        factor = 0.78 + 0.22 * math.sin(phase + index * 0.28) if moving else 1.0
+                    bar_height = max(4, int(height * value * factor))
+                    x = left + index * step
+                    self.canvas.coords(item, x, center - bar_height // 2,
+                                       x + width, center + bar_height // 2)
+            self.wave_was_moving = moving
+            self.wave_job = self.window.after(80 if moving else 250, self._wave_tick)
+        except self.tk.TclError:
+            self.wave_job = None
+
     def update_track(
         self, title, artist, artwork, position, duration, remaining,
-        progress, playing, colors, lyrics, lyric_focus,
+        progress, playing, colors, lyrics, lyric_focus, audio_levels=None,
     ):
         artwork_key = id(artwork) if artwork is not None else None
         track_key = (title, artist, artwork_key)
@@ -2628,6 +2747,12 @@ class FullscreenLyricsView:
         self.remaining = max(0.0, float(remaining or 0.0))
         self.progress = min(1.0, max(0.0, float(progress or 0.0)))
         self.playing = bool(playing)
+        if (isinstance(audio_levels, list) and len(audio_levels) == 12
+                and all(isinstance(level, (int, float)) and not isinstance(level, bool)
+                        and 0 <= level <= 1 for level in audio_levels)):
+            self.audio_levels = [max(0.0, min(1.0, float(level))) for level in audio_levels]
+        else:
+            self.audio_levels = None
         self.colors = colors
         previous_lyrics = self.lyrics
         self.lyrics = list(lyrics or [])
@@ -2831,11 +2956,12 @@ class FullscreenLyricsView:
             )
 
             margin = int(width * 0.075)
-            self.canvas.create_text(
+            logo_text = self.canvas.create_text(
                 margin, 42, text="SOUNDCLOUD", anchor="w",
                 fill="#ffffff", font=("Segoe UI", 18, "bold"),
             )
-            self._draw_soundcloud_mark(margin + 178, 30, "#ffffff")
+            logo_bounds = self.canvas.bbox(logo_text)
+            self._draw_soundcloud_mark(logo_bounds[2] + 14 if logo_bounds else margin + 178, 42, "#ffffff")
             self.canvas.create_text(
                 margin, 70, text="LYRICS TV", anchor="w",
                 fill="#ffffff", font=("Segoe UI", 8, "bold"),
@@ -2909,15 +3035,17 @@ class FullscreenLyricsView:
             bar_step = max(1, (wave_right - wave_left) // len(self.waveform))
             bar_width = max(2, min(5, bar_step - 1))
             active_bars = int(len(self.waveform) * self.progress)
+            self.wave_items = []
+            self.wave_geometry = (wave_left, wave_y, wave_height, bar_step, bar_width)
             for index, value in enumerate(self.waveform):
                 x = wave_left + index * bar_step
                 bar_height = max(4, int(wave_height * value))
                 color = self.colors["accent"] if index < active_bars else "#c6c6ca"
-                self.canvas.create_rectangle(
+                self.wave_items.append(self.canvas.create_rectangle(
                     x, wave_y - bar_height // 2,
                     x + bar_width, wave_y + bar_height // 2,
                     fill=color, outline="",
-                )
+                ))
             self.canvas.create_text(
                 wave_left, wave_y + 42, text=format_timestamp(self.position),
                 anchor="w", fill="#ffffff", font=("Segoe UI", 10, "bold"),

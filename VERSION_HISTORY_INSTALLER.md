@@ -18,3 +18,13 @@
 - Back up existing installations before updating, refresh the application launcher, and keep user data.
 - Download and verify the signed extension, using the verified bundled copy if offline.
 - Show a waiting window before playback and avoid starting a second bridge when port 8765 is already in use.
+
+## Fullscreen and Linux setup work in progress
+- Align the fullscreen SoundCloud mark using the rendered wordmark bounds.
+- Add an optional decorative fullscreen waveform animation that stops when paused or animations are disabled; this is not yet audio-reactive.
+- Add a graphical Linux installer frontend that delegates to the existing backup-aware installer.
+
+## Audio-reactive fullscreen prototype
+- Add an optional local-only 12-band browser meter, with a decorative fallback when capture is blocked or silent. The 1.0.7 extension requires signing before distribution; no raw audio is sent or saved.
+- Add independent fullscreen motion and always-on-top switches, a scrollable settings panel, and bounded bridge validation.
+- Add a Firefox integration test using a muted synthetic diagnostic tone, plus graphical installer and animation tests.

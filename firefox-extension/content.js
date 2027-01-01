@@ -1,6 +1,7 @@
 ﻿let lastPayload = "";
 let requestInProgress = false;
 let scheduledSend = null;
+let meterAvailable = false;
 
 
 function cleanText(value) {
@@ -196,10 +197,26 @@ function getNowPlaying() {
     }
 
     if (!title) {
+        meterAvailable = false;
+        try {
+            if (typeof soundCloudLevelMeter !== "undefined") soundCloudLevelMeter.stop();
+        } catch (_error) {
+            // Metadata updates must not depend on visualizer cleanup.
+        }
         return null;
     }
 
-    return {
+    let audioLevels = null;
+    try {
+        if (typeof soundCloudLevelMeter !== "undefined") {
+            audioLevels = soundCloudLevelMeter.read();
+        }
+    } catch (error) {
+        // A visualizer failure must never block normal playback updates.
+        console.debug("SoundCloud visualizer unavailable:", error);
+    }
+    meterAvailable = Array.isArray(audioLevels);
+    const payload = {
         source: "soundcloud",
         title,
         artist: artist || "Unknown artist",
@@ -212,6 +229,8 @@ function getNowPlaying() {
         artwork,
         page_url: window.location.href
     };
+    if (audioLevels) payload.audio_levels = audioLevels;
+    return payload;
 }
 
 
@@ -276,5 +295,8 @@ observer.observe(document.documentElement, {
 
 
 setInterval(sendNowPlaying, 1000);
+setInterval(() => {
+    if (meterAvailable) sendNowPlaying();
+}, 250);
 
 sendNowPlaying();
