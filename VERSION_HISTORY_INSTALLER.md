@@ -83,3 +83,6 @@
 - Reserve the local bridge port before starting the background worker and use exclusive binding on Windows.
 - Exit a duplicate bridge without disturbing the existing instance; report conflicts with unrelated programs.
 - Shut down and close the local server when the bridge exits.
+
+## Artwork retrieval
+- Share a time budget across cover-size attempts so a slow or unavailable image host does not delay later tracks for multiple full timeouts.

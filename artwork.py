@@ -2,6 +2,7 @@
 
 from io import BytesIO
 import re
+from time import monotonic
 from urllib.parse import urlsplit, urlunsplit
 
 import requests
@@ -42,10 +43,17 @@ def fetch_best_cover(url, timeout=8):
     best_image = None
     best_area = 0
     headers = {"User-Agent": "SoundCloudRPC/1.0.5"}
+    deadline = monotonic() + max(0.0, float(timeout))
 
     for candidate in artwork_url_candidates(url):
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            break
         try:
-            response = requests.get(candidate, headers=headers, timeout=timeout)
+            # Share the budget between connection and read timeouts instead
+            # of granting a full timeout to every candidate size.
+            request_timeout = max(0.001, min(4.0, remaining / 2))
+            response = requests.get(candidate, headers=headers, timeout=request_timeout)
             if response.status_code != 200:
                 continue
             with Image.open(BytesIO(response.content)) as source:
