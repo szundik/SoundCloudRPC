@@ -28,3 +28,4 @@
 - Add an optional local-only 12-band browser meter, with a decorative fallback when capture is blocked or silent. The 1.0.7 extension requires signing before distribution; no raw audio is sent or saved.
 - Add independent fullscreen motion and always-on-top switches, a scrollable settings panel, and bounded bridge validation.
 - Add a Firefox integration test using a muted synthetic diagnostic tone, plus graphical installer and animation tests.
+- Pin the Firefox integration runner to a supported Ubuntu image.
