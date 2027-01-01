@@ -3,7 +3,7 @@
 import time
 import tkinter as tk
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import lyrics
 
@@ -51,6 +51,19 @@ class LyricsWindowTests(unittest.TestCase):
                     "duration": 5, "playing": True,
                 })
                 self.assertEqual(window.last_line, 1)
+                view = MagicMock()
+                window.fullscreen_view = view
+                window._update_player_state(None)
+                self.assertFalse(window.is_playing)
+                self.assertIn("VÁRAKOZÁS", window.status.cget("text"))
+                view.playback_unavailable.assert_called_once()
+                window.fullscreen_view = None
+                window._update_player_state({
+                    "title": "Timed", "artist": "Artist", "position": 3,
+                    "duration": 5, "playing": True,
+                })
+                self.assertTrue(window.is_playing)
+                self.assertIn("LEJÁTSZÁS", window.status.cget("text"))
                 # Disabling animation mid-transition restores readable colors.
                 window._set_track_header()
                 window.animations_enabled.set(False)

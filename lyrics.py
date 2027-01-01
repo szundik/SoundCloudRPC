@@ -1086,6 +1086,7 @@ class LyricsWindow:
         self.mode = "loading"
         self.current_lyrics_result = None
         self.is_playing = False
+        self.player_available = False
         self.lyrics_service_unavailable = False
         self.status_message_job = None
         self.track_workers = ThreadPoolExecutor(
@@ -1559,7 +1560,8 @@ class LyricsWindow:
         )
 
     def _refresh_status(self):
-        playback = "LEJÁTSZÁS" if self.is_playing else "SZÜNETELTETVE"
+        playback = ("VÁRAKOZÁS A LEJÁTSZÓRA" if not self.player_available
+                    else "LEJÁTSZÁS" if self.is_playing else "SZÜNETELTETVE")
         details = {
             "loading": "DALSZÖVEG KERESÉSE",
             "synced": "IDŐZÍTETT DALSZÖVEG",
@@ -2486,7 +2488,16 @@ class LyricsWindow:
         self.player_polling = False
 
     def _update_player_state(self, current):
+        if not current:
+            self.player_available = False
+            self.is_playing = False
+            self._refresh_status()
+            self.play_button.config(text="▶  Play")
+            if self.fullscreen_view is not None:
+                self.fullscreen_view.playback_unavailable()
+            return
         if current:
+            self.player_available = True
             artist = str(current.get("artist", "")).strip()
             title = str(current.get("title", "")).strip()
             key = _lyrics_cache_key(artist, title)
@@ -2774,6 +2785,16 @@ class FullscreenLyricsView:
             self.render_key = render_key
             self._draw()
         self._start_lyric_motion()
+
+    def playback_unavailable(self):
+        """Stop stale motion without discarding the last displayed track."""
+        if not self.playing and self.audio_levels is None:
+            return
+        self.update_track(
+            self.title, self.artist, self.artwork, self.position, self.duration,
+            self.remaining, self.progress, False, self.colors, self.lyrics,
+            self.lyric_focus_target, None,
+        )
 
     def _prepare_images(self, width, height):
         self.image_size = (width, height)
