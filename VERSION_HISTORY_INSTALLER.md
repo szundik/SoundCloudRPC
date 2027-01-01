@@ -62,3 +62,6 @@
 
 ## Fullscreen motion and logo
 - Update timeline colors and labels in place instead of recreating waveform bars, increase animation frame rate, and align the SoundCloud mark with the heading.
+
+## Settings recovery
+- Recover safely from malformed or incorrectly typed settings and replace saved settings atomically, retaining the previous file if a write fails.

@@ -78,10 +78,12 @@ def _settings_path():
 def load_settings():
     try:
         stored = json.loads(_settings_path().read_text(encoding="utf-8"))
-        return {**_SETTINGS_DEFAULTS, **{
-            key: bool(stored.get(key, default))
+        if not isinstance(stored, dict):
+            return dict(_SETTINGS_DEFAULTS)
+        return {
+            key: stored[key] if isinstance(stored.get(key), bool) else default
             for key, default in _SETTINGS_DEFAULTS.items()
-        }}
+        }
     except (OSError, ValueError, TypeError):
         return dict(_SETTINGS_DEFAULTS)
 
@@ -89,7 +91,18 @@ def load_settings():
 def save_settings(settings):
     path = _settings_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(settings), encoding="utf-8")
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.parent,
+            prefix=".settings-", suffix=".tmp", delete=False,
+        ) as temporary:
+            temporary_path = Path(temporary.name)
+            json.dump(settings, temporary)
+        os.replace(temporary_path, path)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
 
 
 def set_startup_shortcut(enabled):
