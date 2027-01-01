@@ -11,14 +11,23 @@ const {firefox} = require('playwright');
         await page.addScriptTag({path: path.join(__dirname, '../firefox-extension/level_meter.js')});
         await page.evaluate(() => {
             document.querySelector('#start').addEventListener('click', async () => {
-                const context = new AudioContext();
-                const oscillator = context.createOscillator();
-                const destination = context.createMediaStreamDestination();
-                oscillator.frequency.value = 440;
-                oscillator.connect(destination);
-                oscillator.start();
+                // A short synthetic sine wave exercises ordinary file-backed media,
+                // rather than a MediaStream-backed element. It is never audible.
+                const rate = 48000, count = rate;
+                const bytes = new ArrayBuffer(44 + count * 2);
+                const view = new DataView(bytes);
+                const str = (offset, text) => [...text].forEach((ch, i) => view.setUint8(offset + i, ch.charCodeAt(0)));
+                str(0, 'RIFF'); view.setUint32(4, 36 + count * 2, true);
+                str(8, 'WAVE'); str(12, 'fmt '); view.setUint32(16, 16, true);
+                view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+                view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
+                view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+                str(36, 'data'); view.setUint32(40, count * 2, true);
+                for (let i = 0; i < count; i++)
+                    view.setInt16(44 + i * 2, Math.round(16000 * Math.sin(2 * Math.PI * 440 * i / rate)), true);
                 const audio = document.querySelector('#test-audio');
-                audio.srcObject = destination.stream;
+                audio.loop = true;
+                audio.src = URL.createObjectURL(new Blob([bytes], {type: 'audio/wav'}));
                 await audio.play();
                 document.body.dataset.ready = 'yes';
                 // Attach from a user gesture where the browser requires one.
@@ -27,10 +36,21 @@ const {firefox} = require('playwright');
         });
         await page.click('#start');
         await page.waitForFunction(() => document.body.dataset.ready === 'yes', null, {timeout: 10000});
-        const available = await page.waitForFunction(() => {
-            const levels = soundCloudLevelMeter.read();
-            return levels && levels.length === 12 && levels.some(value => value > 0);
-        }, null, {timeout: 15000});
+        let available;
+        try {
+            available = await page.waitForFunction(() => {
+                const levels = soundCloudLevelMeter.read();
+                return levels && levels.length === 12 && levels.some(value => value > 0);
+            }, null, {timeout: 15000});
+        } catch (error) {
+            console.error('Media diagnostics:', await page.evaluate(() => {
+                const audio = document.querySelector('#test-audio');
+                return {paused: audio.paused, muted: audio.muted, currentTime: audio.currentTime,
+                    readyState: audio.readyState, captureStream: typeof audio.captureStream,
+                    mozCaptureStream: typeof audio.mozCaptureStream, levels: soundCloudLevelMeter.read()};
+            }));
+            throw error;
+        }
         assert.ok(available);
         await page.evaluate(() => soundCloudLevelMeter.stop());
         console.log('Firefox produced nonzero aggregate levels from a muted test element.');
