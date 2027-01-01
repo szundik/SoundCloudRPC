@@ -17,6 +17,12 @@ jobs:
           node-version: '22'
       - run: npm install --no-save playwright@1.56.1
       - run: npx playwright install --with-deps firefox
+      - name: Configure a virtual audio sink for headless Firefox
+        run: |
+          sudo apt-get update && sudo apt-get install -y pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=ci-silent
+          pactl set-default-sink ci-silent
       - run: node tests/firefox_meter_browser.cjs
   regression:
     strategy:
