@@ -56,3 +56,6 @@
 
 ## Tray exit
 - Add a Quit command that requests graceful bridge shutdown and clears Discord presence.
+
+## Protected media limitation
+- Firefox reports that the active player uses EME-protected media, which cannot be captured for the audio meter. The existing decorative waveform remains the fallback.
