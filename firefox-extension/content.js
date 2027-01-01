@@ -230,6 +230,13 @@ function getNowPlaying() {
         page_url: window.location.href
     };
     if (audioLevels) payload.audio_levels = audioLevels;
+    try {
+        if (typeof soundCloudLevelMeter !== "undefined" && typeof soundCloudLevelMeter.status === "function") {
+            payload.audio_state = soundCloudLevelMeter.status();
+        }
+    } catch (_error) {
+        // Diagnostics must not interrupt playback metadata.
+    }
     return payload;
 }
 

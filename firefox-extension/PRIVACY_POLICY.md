@@ -16,7 +16,8 @@ Az addon kizárólag az aktuális SoundCloud-lejátszáshoz szükséges adatokat
 - az aktuális lejátszási pozíció és a szám hossza;
 - a SoundCloud által megjelenített borítókép címe;
 - az aktuális SoundCloud-oldal URL-je.
-- ha a böngésző engedi, a lejátszott hang pillanatnyi, összesített frekvenciasáv-szintjei a vizualizációhoz.
+- ha a böngésző engedi, a lejátszott hang pillanatnyi, összesített frekvenciasáv-szintjei a vizualizációhoz;
+- a hangszintmérő rövid technikai állapota a hiba megállapításához.
 
 Az addon nem olvas jelszavakat, üzeneteket, könyvjelzőket, űrlapadatokat vagy más weboldalak tartalmát.
 
@@ -28,7 +29,7 @@ Az adatokat az addon kizárólag a felhasználó saját számítógépén futó 
 
 Az addon nem küldi ezeket az adatokat a fejlesztőnek, reklámhálózatnak, elemzőszolgáltatásnak vagy más távoli szervernek.
 
-A hangszintmérő kizárólag az aktuális SoundCloud-lejátszó elemének adataiból számít 12 összesített szintet. Nem használ mikrofont, nem készít hangfelvételt és nem továbbít hangmintákat; csak a szinteket küldi a helyi alkalmazásnak. Védett tartalom vagy böngészős korlátozás esetén nem feltétlenül érhető el.
+A hangszintmérő kizárólag az aktuális SoundCloud-lejátszó elemének adataiból számít 12 összesített szintet. Nem használ mikrofont, nem készít hangfelvételt és nem továbbít hangmintákat; csak a szinteket és egy rövid állapotjelzést küld a helyi alkalmazásnak. Védett tartalom vagy böngészős korlátozás esetén nem feltétlenül érhető el.
 
 ## 4. Tárolás és megőrzés
 

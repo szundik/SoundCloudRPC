@@ -41,3 +41,7 @@
 
 ## Signed Firefox 1.0.7
 - Bundle the Mozilla-approved 1.0.7 add-on with the local level meter and verify its SHA-256 on Linux downloads.
+
+## Firefox audio diagnostics (1.0.8 preparation)
+- Add bounded, local-only meter status so unavailable player audio can be diagnosed without recording sound.
+- Keep SoundCloud, local bridge and website-content permissions required.

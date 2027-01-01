@@ -7,6 +7,7 @@ const soundCloudLevelMeter = (() => {
     let samples = null;
     let retryAfter = 0;
     let silentReads = 0;
+    let state = "waiting";
 
     function dispose() {
         if (stream) {
@@ -26,12 +27,19 @@ const soundCloudLevelMeter = (() => {
     function attach(element) {
         if (Date.now() < retryAfter) return;
         dispose();
+        state = "waiting";
         try {
             const capture = element.captureStream || element.mozCaptureStream;
             const AudioContext = window.AudioContext || window.webkitAudioContext;
-            if (!capture || !AudioContext) throw new Error("Media capture unavailable");
+            if (!capture || !AudioContext) {
+                state = "capture_unavailable";
+                throw new Error("Media capture unavailable");
+            }
             stream = capture.call(element);
-            if (!stream.getAudioTracks().length) throw new Error("No capturable audio track");
+            if (!stream.getAudioTracks().length) {
+                state = "no_audio_track";
+                throw new Error("No capturable audio track");
+            }
             context = new AudioContext();
             const source = context.createMediaStreamSource(stream);
             analyser = context.createAnalyser();
@@ -45,22 +53,31 @@ const soundCloudLevelMeter = (() => {
             silent.connect(context.destination);
             samples = new Uint8Array(analyser.frequencyBinCount);
             audio = element;
+            state = "context_suspended";
             resume();
         } catch (_error) {
+            if (state !== "capture_unavailable" && state !== "no_audio_track") {
+                state = "capture_error";
+            }
             dispose();
             retryAfter = Date.now() + 5000;
         }
     }
 
     function read() {
-        const element = Array.from(document.querySelectorAll("audio"))
-            .find(item => !item.paused && !item.ended);
+        const elements = Array.from(document.querySelectorAll("audio"));
+        const element = elements.find(item => !item.paused && !item.ended);
         if (!element) {
             if (audio) dispose();
+            state = elements.length ? "not_playing" : "no_audio_element";
             return null;
         }
         if (element !== audio) attach(element);
-        if (!analyser || !context || context.state !== "running") return null;
+        if (!analyser || !context) return null;
+        if (context.state !== "running") {
+            state = "context_suspended";
+            return null;
+        }
         analyser.getByteFrequencyData(samples);
         const result = [];
         // 12 broad frequency bands; these are display levels, never raw samples.
@@ -74,7 +91,11 @@ const soundCloudLevelMeter = (() => {
         // A protected, muted or inaccessible stream may expose only zeroes.
         // After a short grace period let the UI use its decorative fallback.
         silentReads = result.every(value => value === 0) ? silentReads + 1 : 0;
-        if (silentReads >= 6) return null;
+        if (silentReads >= 6) {
+            state = "silent_stream";
+            return null;
+        }
+        state = result.some(value => value > 0) ? "active" : "warming_up";
         return result;
     }
 
@@ -89,5 +110,5 @@ const soundCloudLevelMeter = (() => {
     document.addEventListener("keydown", onGesture, {passive: true});
     document.addEventListener("play", onGesture, true);
     window.addEventListener("pagehide", dispose, {once: true});
-    return {read, stop: dispose};
+    return {read, stop: dispose, status: () => state};
 })();

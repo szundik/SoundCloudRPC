@@ -62,6 +62,7 @@ test('missing audio capture falls back without disrupting playback', () => {
     vm.createContext(sandbox);
     vm.runInContext(code, sandbox);
     assert.equal(vm.runInContext('soundCloudLevelMeter.read()', sandbox), null);
+    assert.equal(vm.runInContext('soundCloudLevelMeter.status()', sandbox), 'capture_unavailable');
 });
 
 test('prolonged zero output falls back and recovers when levels return', () => {
@@ -81,8 +82,23 @@ test('prolonged zero output falls back and recovers when levels return', () => {
     vm.runInContext(code, sandbox);
     for (let i = 0; i < 5; i++) assert.ok(vm.runInContext('soundCloudLevelMeter.read()', sandbox));
     assert.equal(vm.runInContext('soundCloudLevelMeter.read()', sandbox), null);
+    assert.equal(vm.runInContext('soundCloudLevelMeter.status()', sandbox), 'silent_stream');
     amplitude = 128;
     assert.equal(vm.runInContext('soundCloudLevelMeter.read()', sandbox).length, 12);
+    assert.equal(vm.runInContext('soundCloudLevelMeter.status()', sandbox), 'active');
+});
+
+test('meter distinguishes missing audio from a paused player', () => {
+    let elements = [];
+    const sandbox = {document: {querySelectorAll: () => elements, addEventListener() {}},
+        window: {addEventListener() {}}, Uint8Array, Date, Math};
+    vm.createContext(sandbox);
+    vm.runInContext(code, sandbox);
+    vm.runInContext('soundCloudLevelMeter.read()', sandbox);
+    assert.equal(vm.runInContext('soundCloudLevelMeter.status()', sandbox), 'no_audio_element');
+    elements = [{paused: true, ended: false}];
+    vm.runInContext('soundCloudLevelMeter.read()', sandbox);
+    assert.equal(vm.runInContext('soundCloudLevelMeter.status()', sandbox), 'not_playing');
 });
 
 test('a visualizer error does not prevent normal track metadata', () => {

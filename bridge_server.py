@@ -108,6 +108,15 @@ def now_playing():
         ).strip(),
     }
 
+    meter_states = {
+        "waiting", "no_audio_element", "not_playing", "capture_unavailable",
+        "no_audio_track", "capture_error", "context_suspended", "silent_stream",
+        "warming_up", "active",
+    }
+    meter_state = data.get("audio_state")
+    if isinstance(meter_state, str) and meter_state in meter_states:
+        cleaned_data["audio_state"] = meter_state
+
     levels = _audio_levels(data.get("audio_levels"))
     if levels is not None:
         cleaned_data["audio_levels"] = levels

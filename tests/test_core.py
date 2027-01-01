@@ -66,6 +66,12 @@ class PlaybackTests(unittest.TestCase):
                     "audio_levels": [0.3] * 12}
             self.assertEqual(client.post("/now-playing", json=data).status_code, 200)
             self.assertEqual(client.get("/now-playing").get_json()["audio_levels"], [0.3] * 12)
+            data["audio_state"] = "silent_stream"
+            client.post("/now-playing", json=data)
+            self.assertEqual(client.get("/now-playing").get_json()["audio_state"], "silent_stream")
+            data["audio_state"] = "unexpected user data"
+            client.post("/now-playing", json=data)
+            self.assertNotIn("audio_state", client.get("/now-playing").get_json())
             data["audio_levels"] = ["bad"] * 12
             client.post("/now-playing", json=data)
             self.assertNotIn("audio_levels", client.get("/now-playing").get_json())
