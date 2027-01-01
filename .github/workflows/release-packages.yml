@@ -44,7 +44,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb xauth desktop-file-utils
+      - run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb xauth desktop-file-utils xdotool
       - run: python -m pip install -r requirements.txt
       - run: node --test tests/test_level_meter.cjs
       - run: xvfb-run -a python -m unittest discover -s tests -v
@@ -73,6 +73,8 @@ jobs:
           chmod +x 'package/SoundCloudRPC/Install SoundCloud RPC.desktop'
           cp -r firefox-extension package/SoundCloudRPC/
           cd package && zip -qr ../SoundCloudRPC-Linux-Installer.zip SoundCloudRPC
+      - name: Test packaged graphical launcher
+        run: xvfb-run -a bash tests/desktop-launch-smoke.sh 'package/SoundCloudRPC/Install SoundCloud RPC.desktop'
       - uses: actions/upload-artifact@v4
         with:
           name: linux-installer
