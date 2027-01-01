@@ -29,9 +29,18 @@ jobs:
         run: |
           $testDir = Join-Path $env:RUNNER_TEMP 'soundcloud-install-test'
           $setup = Resolve-Path installer/output/SoundCloudRPC-Windows-Setup.exe
-          $p = Start-Process -FilePath $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=$testDir") -Wait -PassThru
+          $p = Start-Process -FilePath $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/TASKS=startup',"/DIR=$testDir") -Wait -PassThru
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }
           foreach ($item in @('AppSoundCloud/AppSoundCloud.exe','Lyrics/Lyrics.exe','firefox-extension/soundcloud-rpc-bridge-1.0.9-signed.xpi')) { if (-not (Test-Path (Join-Path $testDir $item))) { throw "Missing $item" } }
+          $startup = [Environment]::GetFolderPath('Startup')
+          $shell = New-Object -ComObject WScript.Shell
+          foreach ($entry in @(@{name='SoundCloudRPC.lnk'; target='AppSoundCloud/AppSoundCloud.exe'}, @{name='SoundCloudLyrics.lnk'; target='Lyrics/Lyrics.exe'})) {
+            $shortcut = Join-Path $startup $entry.name
+            if (-not (Test-Path -LiteralPath $shortcut)) { throw "Missing startup shortcut: $($entry.name)" }
+            $target = $shell.CreateShortcut($shortcut).TargetPath
+            $expected = (Resolve-Path (Join-Path $testDir $entry.target)).Path
+            if ($target -ne $expected) { throw "Unexpected startup target for $($entry.name): $target" }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-setup

@@ -77,3 +77,4 @@
 - Make settings switches reachable with Tab and operable with Space or Enter.
 - Initialize the startup switch from the actual bridge shortcut and reject a missing Windows APPDATA directory instead of targeting a relative path.
 - Align Windows installer shortcut names with the app and recognize the earlier spaced name when checking or changing startup.
+- Test both Windows startup shortcuts and their targets during an isolated silent installer run.
