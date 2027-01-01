@@ -23,8 +23,6 @@ if [ -z "$window" ]; then
     ps -eo pid,args | grep '[i]nstall-linux-gui\|[r]unpy.run_path' >&2 || true
     exit 1
 fi
-pid="$(xdotool getwindowpid "$window")"
-case "$pid" in ''|*[!0-9]*) exit 1;; esac
-# The window and process were created by this smoke test in its private display.
-kill "$pid"
+# Tk does not always publish a window PID; close the client on the private X server.
+xdotool windowkill "$window"
 printf '%s\n' 'Packaged desktop entry opened the graphical installer.'
