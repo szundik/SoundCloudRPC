@@ -35,3 +35,4 @@
 - Offer to launch both the Windows bridge and Lyrics after interactive setup.
 - Detect unrelated services on port 8765 and show a useful Linux launch error instead of silently treating them as the bridge.
 - Stop stale fullscreen motion and show a waiting state if player data becomes unavailable; resume when data returns.
+- Verify a real graphical Linux installation and subsequent update in an isolated CI directory.

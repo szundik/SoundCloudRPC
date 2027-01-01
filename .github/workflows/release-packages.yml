@@ -52,8 +52,8 @@ jobs:
       - name: Test Linux installation
         run: |
           export XDG_DATA_HOME="$(mktemp -d)"
+          xvfb-run -a python tests/gui_installer_smoke.py
           unset DISPLAY WAYLAND_DISPLAY
-          bash install-linux.sh
           test -x "$XDG_DATA_HOME/soundcloud-rpc/.venv/bin/python"
           test -f "$XDG_DATA_HOME/applications/soundcloud-rpc.desktop"
           test -x "$XDG_DATA_HOME/soundcloud-rpc/launch-linux.sh"
