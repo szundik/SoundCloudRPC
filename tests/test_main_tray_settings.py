@@ -43,7 +43,7 @@ class TrayPreferenceIntegrationTests(unittest.IsolatedAsyncioTestCase):
         discord.connect = AsyncMock()
         discord.clear = AsyncMock()
         settings = [{"tray_always_visible": False}, {"tray_always_visible": True}]
-        with patch.object(main, "start_bridge_server"), \
+        with patch.object(main, "start_bridge_server") as start, \
              patch.object(main, "get_current_song", new=AsyncMock(return_value=None)), \
              patch.object(main, "load_settings", side_effect=settings), \
              patch.object(main, "SoundCloudTray", FakeTray), \
@@ -52,6 +52,8 @@ class TrayPreferenceIntegrationTests(unittest.IsolatedAsyncioTestCase):
             await main.main()
         self.assertEqual(updates, [(None, False), (None, True)])
         discord.clear.assert_awaited_once()
+        start.return_value.shutdown.assert_called_once()
+        start.return_value.server_close.assert_called_once()
 
 
 if __name__ == "__main__":
