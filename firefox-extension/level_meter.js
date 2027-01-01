@@ -85,6 +85,7 @@ const soundCloudLevelMeter = (() => {
         resume();
     }
     document.addEventListener("pointerdown", onGesture, {passive: true});
+    document.addEventListener("click", onGesture, {passive: true});
     document.addEventListener("keydown", onGesture, {passive: true});
     document.addEventListener("play", onGesture, true);
     window.addEventListener("pagehide", dispose, {once: true});
