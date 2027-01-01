@@ -40,3 +40,4 @@ Name: "{userstartup}\SoundCloud Lyrics"; Filename: "{app}\Lyrics\Lyrics.exe"; Wo
 
 [Run]
 Filename: "{app}\AppSoundCloud\AppSoundCloud.exe"; Description: "SoundCloud RPC indítása / Start SoundCloud RPC"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Lyrics\Lyrics.exe"; Description: "SoundCloud Lyrics indítása / Start SoundCloud Lyrics"; Flags: nowait postinstall skipifsilent
