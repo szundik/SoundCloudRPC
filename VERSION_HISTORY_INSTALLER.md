@@ -71,3 +71,7 @@
 - Document the protected-media visualization fallback and self-distributed extension update behavior.
 
 - Exercise the fullscreen canvas in a real hidden Tk window to verify logo alignment and stable waveform items during progress updates.
+
+## Optional persistent tray
+- Add a setting to keep the tray icon and Quit action available during pauses or while waiting for media; changes take effect without restarting the bridge.
+- Make settings switches reachable with Tab and operable with Space or Enter.

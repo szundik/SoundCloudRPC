@@ -37,6 +37,7 @@ from lyrics import (
     _LRCLIB_STATE,
     clear_pending_lyrics_cache,
     load_lyrics_cache,
+    load_settings,
     mark_lyrics_cache_pending,
     save_artwork_cache,
     save_lyrics_cache,
@@ -109,14 +110,15 @@ async def main() -> None:
         while not exit_requested.is_set():
             try:
                 song = await get_current_song()
+                # The lyrics UI writes this shared setting; pick up changes
+                # while the bridge is running, including when playback is idle.
+                tray.update(song, always_visible=load_settings()["tray_always_visible"])
 
                 # Nincs aktív média.
                 if song is None:
                     if had_media:
                         print("⏹️ Nincs aktív média, Discord RPC törölve.")
                         await discord_rpc.clear()
-                        tray.hide()
-
                         had_media = False
                         last_presence_state = None
 
@@ -124,8 +126,6 @@ async def main() -> None:
                     continue
 
                 had_media = True
-                tray.update(song)
-
                 song_id = song.id()
 
                 # Ebben a play/pause állapot is benne van,

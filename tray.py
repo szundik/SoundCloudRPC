@@ -38,7 +38,7 @@ if sys.platform == "win32":
 
 
 class SoundCloudTray:
-    """Windows system tray icon shown only while a song is playing."""
+    """System tray controls, optionally visible without active playback."""
 
     def __init__(self, on_click: Callable[[Song], None], on_exit: Optional[Callable[[], None]] = None) -> None:
         self._on_click = on_click
@@ -56,6 +56,7 @@ class SoundCloudTray:
                     "Lyrics megnyitása",
                     self._handle_click,
                     default=True,
+                    enabled=lambda _item: self._song is not None,
                 ),
                 pystray.MenuItem("Kilépés", self._handle_exit, visible=lambda _item: self._on_exit is not None),
             ),
@@ -68,18 +69,20 @@ class SoundCloudTray:
         self._thread.start()
         self._ready.wait(timeout=3)
 
-    def update(self, song: Optional[Song]) -> None:
+    def update(self, song: Optional[Song], always_visible: bool = False) -> None:
         with self._lock:
-            self._song = song if song and song.playing else None
+            self._song = song
 
         if not self._ready.is_set() or not self._available:
             return
 
-        if self._song is None:
+        if not always_visible and (song is None or not song.playing):
             self._icon.visible = False
             return
 
-        self._icon.title = f"{self._song.artist} - {self._song.title}"[:127]
+        self._icon.title = (
+            f"{song.artist} - {song.title}"[:127] if song else "SoundCloud RPC · Várakozás"
+        )
         self._icon.visible = True
 
     def hide(self) -> None:

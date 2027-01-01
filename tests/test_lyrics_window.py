@@ -77,6 +77,16 @@ class LyricsWindowTests(unittest.TestCase):
              patch.object(lyrics, "set_soundcloud_window_icon"):
             window = lyrics.LyricsWindow("Artist", "Empty")
             try:
+                mark = next(mark for mark, variable in window.setting_rows
+                            if variable is window.tray_always_visible)
+                self.assertEqual(str(mark.cget("takefocus")), "1")
+                self.assertTrue(mark.bind("<space>"))
+                self.assertTrue(mark.bind("<Return>"))
+                with patch.object(lyrics, "save_settings") as save:
+                    window.tray_always_visible.set(True)
+                    window._persist_settings()
+                    self.assertIs(save.call_args.args[0]["tray_always_visible"], True)
+
                 def wait_for_mode(mode):
                     deadline = time.monotonic() + 5
                     while time.monotonic() < deadline:

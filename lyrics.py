@@ -56,6 +56,7 @@ _SETTINGS_DEFAULTS = {
     "animations": True,
     "wave_animation": True,
     "fullscreen_topmost": True,
+    "tray_always_visible": False,
     "claude_version": True,
 }
 
@@ -1087,6 +1088,9 @@ class LyricsWindow:
         self.fullscreen_topmost = tk.BooleanVar(
             master=self.root, value=self.settings["fullscreen_topmost"],
         )
+        self.tray_always_visible = tk.BooleanVar(
+            master=self.root, value=self.settings["tray_always_visible"],
+        )
         self.claude_version = tk.BooleanVar(
             master=self.root, value=self.settings["claude_version"],
         )
@@ -1342,6 +1346,11 @@ class LyricsWindow:
             "A teljes képernyős nézet más ablakok felett marad.",
             self.fullscreen_topmost, self._toggle_fullscreen_topmost,
         )
+        self._add_setting_row(
+            self.settings_body, "Tálcaikon mindig látszik",
+            "Szünetben és várakozáskor is elérhető marad a Kilépés.",
+            self.tray_always_visible, self._persist_settings,
+        )
         self.action_section = tk.Frame(self.settings_body, bg=c["panel"])
         self.action_section.pack(fill="x", pady=(10, 0))
         self.action_separator = tk.Frame(self.action_section, bg=c["muted"], height=1)
@@ -1382,6 +1391,7 @@ class LyricsWindow:
         self.animations_enabled.trace_add("write", self._refresh_setting_checks)
         self.wave_animation.trace_add("write", self._refresh_setting_checks)
         self.fullscreen_topmost.trace_add("write", self._refresh_setting_checks)
+        self.tray_always_visible.trace_add("write", self._refresh_setting_checks)
         self.startup_setting.trace_add("write", self._refresh_setting_checks)
         self.claude_version.trace_add("write", self._refresh_setting_checks)
 
@@ -1711,6 +1721,7 @@ class LyricsWindow:
         self.settings["animations"] = self.animations_enabled.get()
         self.settings["wave_animation"] = self.wave_animation.get()
         self.settings["fullscreen_topmost"] = self.fullscreen_topmost.get()
+        self.settings["tray_always_visible"] = self.tray_always_visible.get()
         self.settings["claude_version"] = self.claude_version.get()
         try:
             save_settings(self.settings)
@@ -1723,7 +1734,8 @@ class LyricsWindow:
         row.pack(fill="x")
         mark = tk.Canvas(
             row, width=22, height=22, bg=self.colors["panel"],
-            highlightthickness=0, cursor="hand2",
+            highlightthickness=1, highlightbackground=self.colors["panel"],
+            highlightcolor=self.colors["accent"], takefocus=True, cursor="hand2",
         )
         mark.pack(side="left", padx=(0, 10))
         mark.create_rectangle(3, 3, 19, 19, outline=self.colors["muted"], width=1.5,
@@ -1752,6 +1764,8 @@ class LyricsWindow:
             widget.bind("<Button-1>", toggle)
             widget.bind("<Enter>", lambda _e, r=row: self._hover_setting(r, True))
             widget.bind("<Leave>", lambda _e, r=row: self._hover_setting(r, False))
+        mark.bind("<space>", toggle)
+        mark.bind("<Return>", toggle)
         self.setting_rows.append((mark, variable))
         self._draw_setting_check(mark, variable.get())
 

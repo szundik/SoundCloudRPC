@@ -53,6 +53,8 @@ The source version supports autostart through the desktop's autostart directory.
 
 Use the settings button in the lyrics window for display options and actions. `F5` retries the lyrics search, `F11` opens fullscreen, and `Ctrl+C` or `Ctrl+S` copies or saves available lyrics.
 
+The optional **Always show tray icon** setting keeps the tray menu and its Quit action available during pauses or while waiting for a track. The bridge picks up changes without restarting.
+
 The fullscreen waveform can animate during playback. When a compatible bridge and browser extension provide live aggregate audio levels, its bars respond to those levels; otherwise it uses a decorative animation. The level meter is local-only, does not use a microphone or record audio, and is unavailable when Firefox blocks capture of DRM-protected media, and can also be unavailable due to other browser restrictions. The bundled signed 1.0.9 extension provides the level meter when Firefox permits capture. The waveform animation can be disabled in settings.
 
 ## Troubleshooting
