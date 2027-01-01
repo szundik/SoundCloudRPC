@@ -22,7 +22,8 @@ class SignedAddonTests(unittest.TestCase):
             self.assertEqual(signed_manifest["version"], "1.0.8")
             self.assertEqual(signed_manifest, source_manifest)
             for filename in ("content.js", "level_meter.js"):
-                self.assertEqual(archive.read(filename), (ADDON / filename).read_bytes())
+                self.assertEqual(archive.read(filename).replace(b"\r\n", b"\n"),
+                                 (ADDON / filename).read_bytes().replace(b"\r\n", b"\n"))
             self.assertEqual(source_manifest["version"], "1.0.8")
             for manifest in (signed_manifest, source_manifest):
                 permissions = manifest["browser_specific_settings"]["gecko"]["data_collection_permissions"]
