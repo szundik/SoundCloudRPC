@@ -47,6 +47,7 @@ class SoundCloudTray:
         self._lock = threading.Lock()
         self._ready = threading.Event()
         self._available = False
+        self._menu_song_available: Optional[bool] = None
         self._icon = pystray.Icon(
             "soundcloud-rpc",
             self._create_image(),
@@ -75,6 +76,12 @@ class SoundCloudTray:
 
         if not self._ready.is_set() or not self._available:
             return
+
+        # Some tray backends cache menus, including dynamic enabled states.
+        song_available = song is not None
+        if self._menu_song_available != song_available:
+            self._icon.update_menu()
+            self._menu_song_available = song_available
 
         if not always_visible and (song is None or not song.playing):
             self._icon.visible = False

@@ -56,6 +56,26 @@ class TrayTests(unittest.TestCase):
         icon.stop.assert_called_once()
         self.assertFalse(tray_icon._thread.is_alive())
 
+    def test_menu_refreshes_when_song_availability_changes(self):
+        stop = threading.Event()
+        icon = MagicMock()
+        icon.run.side_effect = lambda setup: (setup(icon), stop.wait(3))
+        with patch.object(tray.pystray, "Icon", return_value=icon):
+            tray_icon = tray.SoundCloudTray(lambda song: None)
+            try:
+                tray_icon.update(None, always_visible=True)
+                self.assertEqual(icon.update_menu.call_count, 1)
+                song = Song("Song", "Artist", "Album", True)
+                tray_icon.update(song, always_visible=True)
+                self.assertEqual(icon.update_menu.call_count, 2)
+                tray_icon.update(song, always_visible=True)
+                self.assertEqual(icon.update_menu.call_count, 2)
+                tray_icon.update(None, always_visible=True)
+                self.assertEqual(icon.update_menu.call_count, 3)
+            finally:
+                stop.set()
+                tray_icon._thread.join(3)
+
     def test_icon_is_used_only_after_setup(self):
         stop = threading.Event()
         icon = MagicMock()

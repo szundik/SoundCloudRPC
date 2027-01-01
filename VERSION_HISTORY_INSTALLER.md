@@ -1,5 +1,8 @@
 # Installer release preparation
 
+## Tray menu refresh
+- Refresh cached tray menus when song availability changes, so Lyrics can be opened after playback starts.
+
 ## Linux application icon
 - Install a transparent desktop icon and use it for notifications when no cover is available.
 
