@@ -12,15 +12,16 @@ ADDON = ROOT / "firefox-extension"
 
 class SignedAddonTests(unittest.TestCase):
     def test_signed_bundle_and_required_permissions(self):
-        path = ADDON / "soundcloud-rpc-bridge-1.0.8-signed.xpi"
+        path = ADDON / "soundcloud-rpc-bridge-1.0.9-signed.xpi"
         self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
-                         "50161f30d6a9c1b6d5d2393cc548c683cebbb4cb7aba8d9d118f8207e0e676fe")
+                         "c1e63cab4afddfa04a1d98bed8979f124239892bc8ea95d39c92439f7c453a9c")
         with zipfile.ZipFile(path) as archive:
             self.assertIn("META-INF/mozilla.rsa", archive.namelist())
             signed_manifest = json.loads(archive.read("manifest.json"))
             source_manifest = json.loads((ADDON / "manifest.json").read_text(encoding="utf-8"))
-            self.assertEqual(signed_manifest["version"], "1.0.8")
-            for filename in ("content.js", "level_meter.js"):
+            self.assertEqual(signed_manifest["version"], "1.0.9")
+            self.assertEqual(signed_manifest, source_manifest)
+            for filename in ("content.js", "page_meter.js", "meter_client.js"):
                 self.assertEqual(archive.read(filename).replace(b"\r\n", b"\n"),
                                  (ADDON / filename).read_bytes().replace(b"\r\n", b"\n"))
             self.assertEqual(source_manifest["version"], "1.0.9")
