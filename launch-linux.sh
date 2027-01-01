@@ -3,9 +3,23 @@ set -eu
 BASE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 LOG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/soundcloud-rpc"
 mkdir -p "$LOG_DIR"
-# A previous version may already have started the bridge without this lock.
-if "$BASE/.venv/bin/python" -c 'import socket; s=socket.socket(); s.settimeout(1); result=s.connect_ex(("127.0.0.1",8765)); s.close(); raise SystemExit(0 if result == 0 else 1)'; then
-    printf '%s\n' 'Port 8765 is already in use; reusing the existing service.' >>"$LOG_DIR/bridge.log"
+# Reuse only the compatible local bridge, never an unrelated service on 8765.
+if "$BASE/.venv/bin/python" "$BASE/bridge_probe.py"; then
+    probe=0
+else
+    probe=$?
+fi
+if [ "$probe" -eq 0 ]; then
+    printf '%s\n' 'Existing SoundCloud bridge found; reusing it.' >>"$LOG_DIR/bridge.log"
+elif [ "$probe" -ne 1 ]; then
+    message='A 8765-ös portot egy másik alkalmazás használja. Zárd be, majd indítsd újra a SoundCloud RPC-t.'
+    printf '%s\n' "$message" >>"$LOG_DIR/bridge.log"
+    if command -v zenity >/dev/null 2>&1 && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+        zenity --error --title="SoundCloud RPC" --text="$message" 2>/dev/null || true
+    elif command -v notify-send >/dev/null 2>&1; then
+        notify-send --app-name="SoundCloud RPC" "SoundCloud RPC" "$message" 2>/dev/null || true
+    fi
+    exit 1
 elif command -v flock >/dev/null 2>&1; then
     (flock -n 9 || exit 0; exec "$BASE/.venv/bin/python" "$BASE/main.py") 9>"$LOG_DIR/bridge.lock" >>"$LOG_DIR/bridge.log" 2>&1 &
 else

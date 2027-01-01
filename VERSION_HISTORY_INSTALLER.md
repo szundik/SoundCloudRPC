@@ -33,3 +33,4 @@
 - Resume suspended audio contexts after user interaction; use the decorative fallback when Firefox exposes no measurable signal, including the muted test element.
 - Let users launch the Linux application directly from the installer after a successful install.
 - Offer to launch both the Windows bridge and Lyrics after interactive setup.
+- Detect unrelated services on port 8765 and show a useful Linux launch error instead of silently treating them as the bridge.
