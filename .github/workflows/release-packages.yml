@@ -31,7 +31,7 @@ jobs:
           $setup = Resolve-Path installer/output/SoundCloudRPC-Windows-Setup.exe
           $p = Start-Process -FilePath $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=$testDir") -Wait -PassThru
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }
-          foreach ($item in @('AppSoundCloud/AppSoundCloud.exe','Lyrics/Lyrics.exe','firefox-extension/soundcloud-rpc-bridge-1.0.7-signed.xpi')) { if (-not (Test-Path (Join-Path $testDir $item))) { throw "Missing $item" } }
+          foreach ($item in @('AppSoundCloud/AppSoundCloud.exe','Lyrics/Lyrics.exe','firefox-extension/soundcloud-rpc-bridge-1.0.8-signed.xpi')) { if (-not (Test-Path (Join-Path $testDir $item))) { throw "Missing $item" } }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-setup
@@ -59,7 +59,7 @@ jobs:
           test -x "$XDG_DATA_HOME/soundcloud-rpc/launch-linux.sh"
           test -f "$XDG_DATA_HOME/soundcloud-rpc/bridge_probe.py"
           bash -n "$XDG_DATA_HOME/soundcloud-rpc/launch-linux.sh"
-          cmp firefox-extension/soundcloud-rpc-bridge-1.0.7-signed.xpi "$XDG_DATA_HOME/soundcloud-rpc/firefox-extension/soundcloud-rpc-bridge-1.0.7-signed.xpi"
+          cmp firefox-extension/soundcloud-rpc-bridge-1.0.8-signed.xpi "$XDG_DATA_HOME/soundcloud-rpc/firefox-extension/soundcloud-rpc-bridge-1.0.8-signed.xpi"
           printf 'preserve me' > "$XDG_DATA_HOME/soundcloud-rpc/user-data-marker"
           bash install-linux.sh
           test "$(cat "$XDG_DATA_HOME/soundcloud-rpc/user-data-marker")" = 'preserve me'
@@ -73,7 +73,7 @@ jobs:
           cp *.py requirements.txt README.md install-linux.sh launch-linux.sh 'Install SoundCloud RPC.desktop' package/SoundCloudRPC/
           chmod +x 'package/SoundCloudRPC/Install SoundCloud RPC.desktop'
           mkdir -p package/SoundCloudRPC/firefox-extension
-          cp firefox-extension/manifest.json firefox-extension/content.js firefox-extension/level_meter.js firefox-extension/PRIVACY_POLICY.md firefox-extension/soundcloud-rpc-bridge-1.0.7-signed.xpi package/SoundCloudRPC/firefox-extension/
+          cp firefox-extension/manifest.json firefox-extension/content.js firefox-extension/level_meter.js firefox-extension/PRIVACY_POLICY.md firefox-extension/soundcloud-rpc-bridge-1.0.8-signed.xpi package/SoundCloudRPC/firefox-extension/
           cd package && zip -qr ../SoundCloudRPC-Linux-Installer.zip SoundCloudRPC
       - name: Test packaged graphical launcher
         run: xvfb-run -a bash tests/desktop-launch-smoke.sh 'package/SoundCloudRPC/Install SoundCloud RPC.desktop'

@@ -12,14 +12,17 @@ ADDON = ROOT / "firefox-extension"
 
 class SignedAddonTests(unittest.TestCase):
     def test_signed_bundle_and_required_permissions(self):
-        path = ADDON / "soundcloud-rpc-bridge-1.0.7-signed.xpi"
+        path = ADDON / "soundcloud-rpc-bridge-1.0.8-signed.xpi"
         self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
-                         "0e4b8231a4dc424f5f6621f2f8db491bf9b8816a245fd4227d036dfd8b820643")
+                         "50161f30d6a9c1b6d5d2393cc548c683cebbb4cb7aba8d9d118f8207e0e676fe")
         with zipfile.ZipFile(path) as archive:
             self.assertIn("META-INF/mozilla.rsa", archive.namelist())
             signed_manifest = json.loads(archive.read("manifest.json"))
             source_manifest = json.loads((ADDON / "manifest.json").read_text(encoding="utf-8"))
-            self.assertEqual(signed_manifest["version"], "1.0.7")
+            self.assertEqual(signed_manifest["version"], "1.0.8")
+            self.assertEqual(signed_manifest, source_manifest)
+            for filename in ("content.js", "level_meter.js"):
+                self.assertEqual(archive.read(filename), (ADDON / filename).read_bytes())
             self.assertEqual(source_manifest["version"], "1.0.8")
             for manifest in (signed_manifest, source_manifest):
                 permissions = manifest["browser_specific_settings"]["gecko"]["data_collection_permissions"]

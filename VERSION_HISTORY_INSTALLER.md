@@ -45,3 +45,6 @@
 ## Firefox audio diagnostics (1.0.8 preparation)
 - Add bounded, local-only meter status so unavailable player audio can be diagnosed without recording sound.
 - Keep SoundCloud, local bridge and website-content permissions required.
+
+## Signed Firefox 1.0.8 diagnostics
+- Bundle the Mozilla-signed diagnostic add-on and verify the download and source contents.
