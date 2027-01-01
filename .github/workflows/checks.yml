@@ -24,6 +24,8 @@ jobs:
           pactl load-module module-null-sink sink_name=ci-silent
           pactl set-default-sink ci-silent
       - run: node tests/firefox_meter_browser.cjs
+      - run: node --test tests/test_detached_probe.cjs
+      - run: node tests/firefox_detached_probe.cjs
   regression:
     strategy:
       fail-fast: false
