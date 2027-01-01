@@ -44,7 +44,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb xauth desktop-file-utils xdotool
+      - run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb xauth desktop-file-utils xdotool x11-utils
       - run: python -m pip install -r requirements.txt
       - run: node --test tests/test_level_meter.cjs
       - run: xvfb-run -a python -m unittest discover -s tests -v

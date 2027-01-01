@@ -5,7 +5,12 @@ desktop="$(realpath "$1")"
 gio launch "$desktop"
 window=''
 for _ in $(seq 1 50); do
-    window="$(xdotool search --onlyvisible --name '^SoundCloud RPC telepítő$' 2>/dev/null | head -n 1 || true)"
+    for candidate in $(xdotool search --name 'SoundCloud RPC' 2>/dev/null || true); do
+        if xwininfo -id "$candidate" | grep -q 'Map State: IsViewable'; then
+            window="$candidate"
+            break
+        fi
+    done
     if [ -n "$window" ]; then break; fi
     sleep 0.2
 done
