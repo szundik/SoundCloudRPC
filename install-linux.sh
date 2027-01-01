@@ -26,6 +26,7 @@ python3 -m venv "$INSTALL_DIR/.venv"
 for file in artwork.py bridge_probe.py bridge_server.py discord_rpc.py lyrics.py main.py media.py models.py notifier.py tray.py requirements.txt; do
     cp -- "$SOURCE_DIR/$file" "$INSTALL_DIR/$file"
 done
+cp -- "$SOURCE_DIR/soundcloud-rpc.svg" "$INSTALL_DIR/soundcloud-rpc.svg"
 mkdir -p "$INSTALL_DIR/firefox-extension"
 cp -R -- "$SOURCE_DIR/firefox-extension/." "$INSTALL_DIR/firefox-extension/"
 python3 - "$SOURCE_DIR" "$INSTALL_DIR" <<'PY'
@@ -57,7 +58,8 @@ import sys
 base, applications = map(Path, sys.argv[1:])
 def quote(value):
     return '"' + str(value).replace('%', '%%').replace('\\', '\\\\').replace('"', '\\"').replace('`', '\\`').replace('$', '\\$') + '"'
-entry = '[Desktop Entry]\nType=Application\nName=SoundCloud RPC\nComment=SoundCloud lyrics and Discord presence\nExec={}\nTerminal=false\nCategories=AudioVideo;Audio;\n'.format(quote(base / 'launch-linux.sh'))
+icon = str(base / 'soundcloud-rpc.svg').replace('\\', '\\\\').replace('\n', '\\n').replace('\r', '\\r')
+entry = '[Desktop Entry]\nType=Application\nName=SoundCloud RPC\nComment=SoundCloud lyrics and Discord presence\nExec={}\nIcon={}\nTerminal=false\nCategories=AudioVideo;Audio;\n'.format(quote(base / 'launch-linux.sh'), icon)
 (applications / 'soundcloud-rpc.desktop').write_text(entry, encoding='utf-8')
 PY
 message "A SoundCloud RPC települt. Indítsd el az alkalmazásmenüből. Firefoxban a Bővítmények és témák oldalon válaszd a fogaskerék > Kiegészítő telepítése fájlból lehetőséget, majd ezt: $INSTALL_DIR/firefox-extension/soundcloud-rpc-bridge-1.0.9-signed.xpi"

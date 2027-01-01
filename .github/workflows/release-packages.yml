@@ -67,6 +67,9 @@ jobs:
           test -f "$XDG_DATA_HOME/applications/soundcloud-rpc.desktop"
           test -x "$XDG_DATA_HOME/soundcloud-rpc/launch-linux.sh"
           test -f "$XDG_DATA_HOME/soundcloud-rpc/bridge_probe.py"
+          test -f "$XDG_DATA_HOME/soundcloud-rpc/soundcloud-rpc.svg"
+          grep -q '^Icon=.*soundcloud-rpc.svg$' "$XDG_DATA_HOME/applications/soundcloud-rpc.desktop"
+          desktop-file-validate "$XDG_DATA_HOME/applications/soundcloud-rpc.desktop"
           bash -n "$XDG_DATA_HOME/soundcloud-rpc/launch-linux.sh"
           cmp firefox-extension/soundcloud-rpc-bridge-1.0.9-signed.xpi "$XDG_DATA_HOME/soundcloud-rpc/firefox-extension/soundcloud-rpc-bridge-1.0.9-signed.xpi"
           printf 'preserve me' > "$XDG_DATA_HOME/soundcloud-rpc/user-data-marker"
@@ -79,7 +82,7 @@ jobs:
       - name: Package Linux installer
         run: |
           mkdir -p package/SoundCloudRPC
-          cp *.py requirements.txt README.md install-linux.sh launch-linux.sh 'Install SoundCloud RPC.desktop' package/SoundCloudRPC/
+          cp *.py requirements.txt README.md soundcloud-rpc.svg install-linux.sh launch-linux.sh 'Install SoundCloud RPC.desktop' package/SoundCloudRPC/
           chmod +x 'package/SoundCloudRPC/Install SoundCloud RPC.desktop'
           mkdir -p package/SoundCloudRPC/firefox-extension
           cp firefox-extension/manifest.json firefox-extension/content.js firefox-extension/level_meter.js firefox-extension/page_meter.js firefox-extension/meter_client.js firefox-extension/PRIVACY_POLICY.md firefox-extension/soundcloud-rpc-bridge-1.0.9-signed.xpi package/SoundCloudRPC/firefox-extension/

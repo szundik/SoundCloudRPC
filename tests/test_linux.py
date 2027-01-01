@@ -42,6 +42,13 @@ class LinuxTests(unittest.TestCase):
             self.assertEqual(args[0], "notify-send")
             self.assertIn("--app-name=SoundCloud RPC", args)
             self.assertIn("Now Playing", args)
+            self.assertEqual(Path(args[args.index("--icon") + 1]).name, "soundcloud-rpc.svg")
+            with tempfile.TemporaryDirectory() as folder:
+                cover = Path(folder) / "cover.jpg"
+                cover.write_bytes(b"cover")
+                notifier.notify(Song("Song", "Artist", "Album", True, cover))
+                args = launch.call_args.args[0]
+                self.assertEqual(args[args.index("--icon") + 1], str(cover))
 
     def test_cache_writes_from_multiple_processes(self):
         with tempfile.TemporaryDirectory() as folder:

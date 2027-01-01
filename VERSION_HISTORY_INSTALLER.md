@@ -1,4 +1,8 @@
 # Installer release preparation
+
+## Linux application icon
+- Install a transparent desktop icon and use it for notifications when no cover is available.
+
 - Bundled the Mozilla-signed Firefox extension 1.0.5 for self-distribution.
 - Added installer guidance for installing the XPI in Firefox.
 - Includes Windows certificate trust fix from the previous release preparation.

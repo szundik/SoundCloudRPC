@@ -88,9 +88,14 @@ def notify(song: Song) -> None:
                 on_click=lambda *_: open_lyrics(song),
             )
         elif shutil.which("notify-send"):
-            command = ["notify-send", "--app-name=SoundCloud RPC", "--hint=string:desktop-entry:soundcloud-rpc", "Now Playing", message]
+            if image_path is None:
+                app_icon = Path(__file__).resolve().with_name("soundcloud-rpc.svg")
+                if app_icon.is_file():
+                    image_path = str(app_icon)
+            command = ["notify-send", "--app-name=SoundCloud RPC", "--hint=string:desktop-entry:soundcloud-rpc"]
             if image_path:
                 command.extend(["--icon", image_path])
+            command.extend(["Now Playing", message])
             subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     except Exception as error:
