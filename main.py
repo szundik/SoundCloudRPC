@@ -228,7 +228,9 @@ async def main() -> None:
             print(f"⚠️ RPC törlési hiba: {error}")
         finally:
             try:
-                await asyncio.to_thread(server.shutdown)
+                # Shutdown waits only for the server loop's short poll interval.
+                # Keep cleanup on the owning thread, away from Tk objects.
+                server.shutdown()
             finally:
                 server.server_close()
 
