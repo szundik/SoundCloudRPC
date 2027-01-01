@@ -59,3 +59,6 @@
 
 ## Protected media limitation
 - Firefox reports that the active player uses EME-protected media, which cannot be captured for the audio meter. The existing decorative waveform remains the fallback.
+
+## Fullscreen motion and logo
+- Update timeline colors and labels in place instead of recreating waveform bars, increase animation frame rate, and align the SoundCloud mark with the heading.

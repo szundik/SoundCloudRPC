@@ -2656,6 +2656,7 @@ class FullscreenLyricsView:
         self.wave_envelope = [0.0] * 12
         self.wave_items = []
         self.wave_geometry = None
+        self.wave_active_bars = None
         self.wave_job = None
         self.wave_was_moving = False
         self.lyric_focus = 0.0
@@ -2721,7 +2722,7 @@ class FullscreenLyricsView:
                 levels = self.audio_levels if moving else None
                 if levels is not None:
                     self.wave_envelope = [
-                        old * 0.65 + new * 0.35
+                        old * 0.82 + new * 0.18
                         for old, new in zip(self.wave_envelope, levels)
                     ]
                 for index, (item, value) in enumerate(zip(self.wave_items, self.waveform)):
@@ -2736,7 +2737,7 @@ class FullscreenLyricsView:
                     self.canvas.coords(item, x, center - bar_height // 2,
                                        x + width, center + bar_height // 2)
             self.wave_was_moving = moving
-            self.wave_job = self.window.after(80 if moving else 250, self._wave_tick)
+            self.wave_job = self.window.after(33 if moving else 250, self._wave_tick)
         except self.tk.TclError:
             self.wave_job = None
 
@@ -2779,12 +2780,25 @@ class FullscreenLyricsView:
         self.lyric_focus_target = focus
         render_key = (
             self.title, self.artist, self.artwork_key,
-            round(self.progress, 3), self.playing, tuple(self.lyrics),
+            self.playing, tuple(self.lyrics), tuple(sorted(self.colors.items())),
         )
         if render_key != self.render_key:
             self.render_key = render_key
             self._draw()
+        else:
+            self._update_wave_progress()
         self._start_lyric_motion()
+
+    def _update_wave_progress(self):
+        """Update the timeline without rebuilding the animated canvas bars."""
+        active = int(len(self.wave_items) * self.progress)
+        if active != self.wave_active_bars:
+            for index, item in enumerate(self.wave_items):
+                color = self.colors["accent"] if index < active else "#c6c6ca"
+                self.canvas.itemconfigure(item, fill=color)
+            self.wave_active_bars = active
+        self.canvas.itemconfigure("wave_elapsed", text=format_timestamp(self.position))
+        self.canvas.itemconfigure("wave_remaining", text=f"−{format_timestamp(self.remaining)}")
 
     def playback_unavailable(self):
         """Stop stale motion without discarding the last displayed track."""
@@ -2982,7 +2996,9 @@ class FullscreenLyricsView:
                 fill="#ffffff", font=("Segoe UI", 18, "bold"),
             )
             logo_bounds = self.canvas.bbox(logo_text)
-            self._draw_soundcloud_mark(logo_bounds[2] + 14 if logo_bounds else margin + 178, 42, "#ffffff")
+            mark_x = logo_bounds[2] + 12 if logo_bounds else margin + 178
+            mark_y = (logo_bounds[1] + logo_bounds[3]) // 2 + 2 if logo_bounds else 44
+            self._draw_soundcloud_mark(mark_x, mark_y, "#ffffff")
             self.canvas.create_text(
                 margin, 70, text="LYRICS TV", anchor="w",
                 fill="#ffffff", font=("Segoe UI", 8, "bold"),
@@ -3057,6 +3073,7 @@ class FullscreenLyricsView:
             bar_width = max(2, min(5, bar_step - 1))
             active_bars = int(len(self.waveform) * self.progress)
             self.wave_items = []
+            self.wave_active_bars = active_bars
             self.wave_geometry = (wave_left, wave_y, wave_height, bar_step, bar_width)
             for index, value in enumerate(self.waveform):
                 x = wave_left + index * bar_step
@@ -3069,12 +3086,12 @@ class FullscreenLyricsView:
                 ))
             self.canvas.create_text(
                 wave_left, wave_y + 42, text=format_timestamp(self.position),
-                anchor="w", fill="#ffffff", font=("Segoe UI", 10, "bold"),
+                anchor="w", fill="#ffffff", font=("Segoe UI", 10, "bold"), tags=("wave_elapsed",),
             )
             self.canvas.create_text(
                 wave_right, wave_y + 42,
                 text=f"−{format_timestamp(self.remaining)}", anchor="e",
-                fill="#d0d0d0", font=("Segoe UI", 10),
+                fill="#d0d0d0", font=("Segoe UI", 10), tags=("wave_remaining",),
             )
 
             control_y = int(height * 0.88)
