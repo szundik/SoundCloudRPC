@@ -69,3 +69,5 @@
 ## Installer consistency
 - Package and verify the Mozilla-signed Firefox 1.0.9 extension and its matching source files in both platform installers.
 - Document the protected-media visualization fallback and self-distributed extension update behavior.
+
+- Exercise the fullscreen canvas in a real hidden Tk window to verify logo alignment and stable waveform items during progress updates.

@@ -12,6 +12,49 @@ from werkzeug.serving import make_server
 
 
 class LyricsWindowTests(unittest.TestCase):
+    def test_fullscreen_progress_reuses_visible_wave_items(self):
+        root = tk.Tk()
+        root.withdraw()
+        original_toplevel = tk.Toplevel
+
+        def hidden_toplevel(parent):
+            window = original_toplevel(parent)
+            window.withdraw()
+            window.focus_force = lambda: None
+            return window
+
+        owner = MagicMock()
+        owner.tk = tk
+        owner.root = root
+        owner.title = "Example track"
+        owner.artist = "Example artist"
+        owner.artwork = None
+        owner.colors = {"accent": "#ff7849"}
+        owner.fullscreen_topmost.get.return_value = False
+        owner.animations_enabled.get.return_value = True
+        owner.wave_animation.get.return_value = True
+        view = None
+        try:
+            with patch.object(tk, "Toplevel", side_effect=hidden_toplevel):
+                view = lyrics.FullscreenLyricsView(owner)
+            owner.fullscreen_view = view
+            items = view.canvas.find_all()
+            heading = view.canvas.bbox(items[1])
+            mark = view.canvas.bbox(*items[2:12])
+            self.assertLessEqual(abs((heading[1] + heading[3]) - (mark[1] + mark[3])), 4)
+            view.update_track(owner.title, owner.artist, None, 1, 100, 99,
+                              0.01, True, owner.colors, [], 0)
+            original_items = tuple(view.wave_items)
+            view.update_track(owner.title, owner.artist, None, 12, 100, 88,
+                              0.12, True, owner.colors, [], 0)
+            self.assertEqual(tuple(view.wave_items), original_items)
+            self.assertEqual(view.canvas.itemcget("wave_elapsed", "text"), "00:12")
+            self.assertEqual(view.canvas.itemcget("wave_remaining", "text"), "−01:28")
+        finally:
+            if view is not None:
+                view.close()
+            root.destroy()
+
     def test_empty_track_followed_by_timed_lyrics(self):
         original_tk = tk.Tk
         real_get_current_song = lyrics.get_current_song
