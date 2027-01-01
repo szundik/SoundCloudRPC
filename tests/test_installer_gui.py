@@ -38,6 +38,29 @@ class InstallerGuiTests(unittest.TestCase):
             self.assertEqual(spawn.call_args.kwargs["env"]["SC_INSTALLER_GUI"], "1")
             self.assertEqual(spawn.call_args.args[0][0], "bash")
 
+    def test_installer_reports_failure_and_allows_retry(self):
+        root = tk.Tk()
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        window = installer_gui.InstallerWindow(root)
+
+        class FailedProcess:
+            stdout = iter(["dependency failed\n"])
+
+            def wait(self):
+                return 1
+
+        with patch.object(installer_gui.subprocess, "Popen", return_value=FailedProcess()):
+            window.start()
+            deadline = time.monotonic() + 5
+            while window.running and time.monotonic() < deadline:
+                root.update()
+                time.sleep(0.01)
+            self.assertFalse(window.running, "installer worker did not finish")
+            self.assertIn("nem sikerült", window.status.get())
+            self.assertIn("dependency failed", window.log.get("1.0", "end"))
+            self.assertEqual(str(window.install_button.cget("state")), "normal")
+
 
 if __name__ == "__main__":
     unittest.main()

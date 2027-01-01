@@ -33,6 +33,28 @@ test('meter only exports aggregate levels and uses a silent output', () => {
     assert.equal(stopped, true);
 });
 
+test('a user gesture resumes a suspended Firefox audio context', () => {
+    const listeners = {};
+    const stream = {getAudioTracks: () => [{}], getTracks: () => []};
+    const element = {paused: false, ended: false, captureStream: () => stream};
+    let context;
+    class Context {
+        constructor() { context = this; this.state = 'suspended'; this.destination = {}; }
+        createMediaStreamSource() { return {connect() {}}; }
+        createAnalyser() { return {frequencyBinCount: 128, connect() {}, getByteFrequencyData(a) { a.fill(128); }}; }
+        createGain() { return {gain: {value: 1}, connect() {}}; }
+        resume() { this.state = 'running'; return Promise.resolve(); }
+        close() { return Promise.resolve(); }
+    }
+    const sandbox = {document: {querySelectorAll: () => [element], addEventListener: (name, fn) => {listeners[name] = fn;}},
+        window: {AudioContext: Context, addEventListener() {}}, Uint8Array, Date, Math};
+    vm.createContext(sandbox);
+    vm.runInContext(code, sandbox);
+    listeners.pointerdown();
+    assert.equal(context.state, 'running');
+    assert.equal(vm.runInContext('soundCloudLevelMeter.read()', sandbox).length, 12);
+});
+
 test('missing audio capture falls back without disrupting playback', () => {
     const element = {paused: false, ended: false};
     const sandbox = {document: {querySelectorAll: () => [element], addEventListener() {}},

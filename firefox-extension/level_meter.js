@@ -78,8 +78,15 @@ const soundCloudLevelMeter = (() => {
         return result;
     }
 
-    document.addEventListener("pointerdown", resume, {passive: true});
-    document.addEventListener("keydown", resume, {passive: true});
+    // Firefox may suspend an AudioContext created after a play promise resolves.
+    // Retry from the next genuine user gesture, without changing playback.
+    function onGesture() {
+        read();
+        resume();
+    }
+    document.addEventListener("pointerdown", onGesture, {passive: true});
+    document.addEventListener("keydown", onGesture, {passive: true});
+    document.addEventListener("play", onGesture, true);
     window.addEventListener("pagehide", dispose, {once: true});
     return {read, stop: dispose};
 })();

@@ -7,7 +7,7 @@ const {firefox} = require('playwright');
     const browser = await firefox.launch({headless: true});
     try {
         const page = await browser.newPage();
-        await page.setContent('<button id="start">Start</button><audio id="test-audio" muted></audio>');
+        await page.setContent('<button id="start">Start</button><button id="interact">Interact</button><audio id="test-audio" muted></audio>');
         await page.evaluate(() => {
             window.fixtureContexts = [];
             const OriginalAudioContext = window.AudioContext;
@@ -43,6 +43,8 @@ const {firefox} = require('playwright');
         });
         await page.click('#start');
         await page.waitForFunction(() => document.body.dataset.ready === 'yes', null, {timeout: 10000});
+        // Autoplay restrictions may require a gesture after the meter exists.
+        await page.click('#interact');
         let available;
         try {
             available = await page.waitForFunction(() => {
