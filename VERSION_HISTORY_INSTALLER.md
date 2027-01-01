@@ -48,3 +48,6 @@
 
 ## Signed Firefox 1.0.8 diagnostics
 - Bundle the Mozilla-signed diagnostic add-on and verify the download and source contents.
+
+## Experimental Firefox 1.0.9
+- Test detecting off-document audio elements in the page world; show only bounded aggregate levels locally. Pending Mozilla signing and live verification.

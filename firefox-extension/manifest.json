@@ -1,31 +1,41 @@
 {
     "manifest_version": 3,
     "name": "SoundCloud RPC Bridge",
-    "version": "1.0.8",
+    "version": "1.0.9",
     "description": "Sends SoundCloud Now Playing data to the local Python RPC app.",
-
     "browser_specific_settings": {
         "gecko": {
             "id": "soundcloud-rpc@henrik.local",
             "data_collection_permissions": {
-                "required": [ "websiteContent" ],
+                "required": [
+                    "websiteContent"
+                ],
                 "optional": []
             }
         }
     },
-
     "host_permissions": [
         "https://soundcloud.com/*",
         "http://127.0.0.1:8765/*"
     ],
-
     "content_scripts": [
         {
             "matches": [
                 "https://soundcloud.com/*"
             ],
             "js": [
-                "level_meter.js", "content.js"
+                "page_meter.js"
+            ],
+            "run_at": "document_start",
+            "world": "MAIN"
+        },
+        {
+            "matches": [
+                "https://soundcloud.com/*"
+            ],
+            "js": [
+                "meter_client.js",
+                "content.js"
             ],
             "run_at": "document_idle"
         }

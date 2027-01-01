@@ -7,7 +7,7 @@ const {firefox} = require('playwright');
   try {
     const page = await browser.newPage();
     await page.setContent('<button id="start">start</button><button id="resume">resume</button>');
-    await page.addScriptTag({path:path.join(__dirname,'detached_media_probe.js')});
+    await page.addScriptTag({path:path.join(__dirname,'../firefox-extension/page_meter.js')});
     await page.evaluate(() => {
       document.querySelector('#start').addEventListener('click', async () => {
         const rate=48000, count=rate, data=new ArrayBuffer(44+count*2), view=new DataView(data);
@@ -18,20 +18,14 @@ const {firefox} = require('playwright');
         for (let i=0;i<count;i++) view.setInt16(44+i*2,Math.round(16000*Math.sin(2*Math.PI*440*i/rate)),true);
         const media = new Audio(URL.createObjectURL(new Blob([data],{type:'audio/wav'})));
         media.loop=true; window.fixtureMedia=media; await media.play();
-        const found=window.__soundCloudExperimentalMedia();
-        if (found !== media || found.isConnected) throw new Error('Detached player not detected');
-        const stream=found.mozCaptureStream(); window.context=new AudioContext();
-        const source=window.context.createMediaStreamSource(stream), analyser=window.context.createAnalyser();
-        const silent=window.context.createGain(); silent.gain.value=0;
-        source.connect(analyser); analyser.connect(silent); silent.connect(window.context.destination);
-        window.fixtureAnalyser=analyser; document.body.dataset.ready='yes';
+        document.body.dataset.ready='yes';
       });
-      document.querySelector('#resume').addEventListener('click',()=>window.context?.resume());
+      document.querySelector('#resume').addEventListener('click',()=>soundCloudLevelMeter.read());
     });
     await page.click('#start');
     await page.waitForFunction(()=>document.body.dataset.ready==='yes',null,{timeout:10000});
     await page.click('#resume');
-    await page.waitForFunction(()=>{ const a=new Uint8Array(window.fixtureAnalyser.frequencyBinCount); window.fixtureAnalyser.getByteFrequencyData(a); return a.some(x=>x>0); },null,{timeout:15000});
+    await page.waitForFunction(()=>{ const a=soundCloudLevelMeter.read(); return a && a.some(x=>x>0); },null,{timeout:15000});
     assert.equal(await page.evaluate(()=>document.querySelectorAll('audio').length),0);
     console.log('Detached Firefox media detected and measured with a synthetic signal.');
   } finally { await browser.close(); }
