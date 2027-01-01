@@ -23,6 +23,7 @@ for _stream in (sys.stdout, sys.stderr):
 from bridge_server import start_bridge_server
 import asyncio
 import time
+import threading
 import traceback
 
 from discord_rpc import discord_rpc
@@ -98,13 +99,14 @@ async def main() -> None:
     # Megtartjuk a háttérben futó notification taskokat.
     notification_tasks: set[asyncio.Task] = set()
     lyrics_tasks: set[asyncio.Task] = set()
-    tray = SoundCloudTray(open_lyrics)
+    exit_requested = threading.Event()
+    tray = SoundCloudTray(open_lyrics, on_exit=exit_requested.set)
 
     # Első Discord-csatlakozási kísérlet.
     await discord_rpc.connect()
 
     try:
-        while True:
+        while not exit_requested.is_set():
             try:
                 song = await get_current_song()
 

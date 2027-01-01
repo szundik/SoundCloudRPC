@@ -40,8 +40,9 @@ if sys.platform == "win32":
 class SoundCloudTray:
     """Windows system tray icon shown only while a song is playing."""
 
-    def __init__(self, on_click: Callable[[Song], None]) -> None:
+    def __init__(self, on_click: Callable[[Song], None], on_exit: Optional[Callable[[], None]] = None) -> None:
         self._on_click = on_click
+        self._on_exit = on_exit
         self._song: Optional[Song] = None
         self._lock = threading.Lock()
         self._ready = threading.Event()
@@ -56,6 +57,7 @@ class SoundCloudTray:
                     self._handle_click,
                     default=True,
                 ),
+                pystray.MenuItem("Kilépés", self._handle_exit, visible=lambda _item: self._on_exit is not None),
             ),
         )
         self._thread = threading.Thread(
@@ -101,6 +103,11 @@ class SoundCloudTray:
             song = self._song
         if song:
             self._on_click(song)
+
+    def _handle_exit(self, _icon, _item) -> None:
+        if self._on_exit:
+            self._on_exit()
+        self._icon.stop()
 
     @staticmethod
     def _create_image() -> Image.Image:

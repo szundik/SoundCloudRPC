@@ -53,3 +53,6 @@
 - Test detecting off-document audio elements in the page world; show only bounded aggregate levels locally. Pending Mozilla signing and live verification.
 
 - Mozilla signed 1.0.9; the experimental bundle is verified against source and awaits live testing.
+
+## Tray exit
+- Add a Quit command that requests graceful bridge shutdown and clears Discord presence.
