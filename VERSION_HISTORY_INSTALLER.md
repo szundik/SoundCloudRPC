@@ -65,3 +65,7 @@
 
 ## Settings recovery
 - Recover safely from malformed or incorrectly typed settings and replace saved settings atomically, retaining the previous file if a write fails.
+
+## Installer consistency
+- Package and verify the Mozilla-signed Firefox 1.0.9 extension and its matching source files in both platform installers.
+- Document the protected-media visualization fallback and self-distributed extension update behavior.

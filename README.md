@@ -33,7 +33,7 @@ The primary desktop target is Windows. You'll need Python, Firefox, the SoundClo
    python -m pip install -r requirements.txt
    ```
 
-2. In Firefox, open **Add-ons and themes**, select the gear icon, choose **Install Add-on From File**, and select `firefox-extension/soundcloud-rpc-bridge-1.0.7-signed.xpi`.
+2. In Firefox, open **Add-ons and themes**, select the gear icon, choose **Install Add-on From File**, and select `firefox-extension/soundcloud-rpc-bridge-1.0.9-signed.xpi`.
 3. Run `python main.py`, open SoundCloud in Firefox, and play a track.
 4. Open lyrics from the app's tray menu or a track notification. The lyrics window can also be started with `python lyrics.py "artist" "title"`.
 
@@ -53,7 +53,7 @@ The source version supports autostart through the desktop's autostart directory.
 
 Use the settings button in the lyrics window for display options and actions. `F5` retries the lyrics search, `F11` opens fullscreen, and `Ctrl+C` or `Ctrl+S` copies or saves available lyrics.
 
-The fullscreen waveform can animate during playback. When a compatible bridge and browser extension provide live aggregate audio levels, its bars respond to those levels; otherwise it uses a decorative animation. The level meter is local-only, does not use a microphone or record audio, and may be unavailable for protected media or browser restrictions. The bundled signed 1.0.7 extension provides the level meter when Firefox permits capture. The waveform animation can be disabled in settings.
+The fullscreen waveform can animate during playback. When a compatible bridge and browser extension provide live aggregate audio levels, its bars respond to those levels; otherwise it uses a decorative animation. The level meter is local-only, does not use a microphone or record audio, and is unavailable when Firefox blocks capture of DRM-protected media, and can also be unavailable due to other browser restrictions. The bundled signed 1.0.9 extension provides the level meter when Firefox permits capture. The waveform animation can be disabled in settings.
 
 ## Troubleshooting
 
@@ -74,4 +74,4 @@ Run the playback and caching regression checks from the project directory with `
 
 ### Install the signed Firefox extension
 
-Open Firefox → Add-ons and themes → gear icon → Install Add-on From File, then select `firefox-extension/soundcloud-rpc-bridge-1.0.7-signed.xpi` from the installed application folder. Approve the Firefox prompt. The 1.0.7 extension is self-distributed; updates are not automatic unless an update service is configured.
+Open Firefox → Add-ons and themes → gear icon → Install Add-on From File, then select `firefox-extension/soundcloud-rpc-bridge-1.0.9-signed.xpi` from the installed application folder. Approve the Firefox prompt. The 1.0.9 extension is self-distributed; updates are not automatic unless an update service is configured.
