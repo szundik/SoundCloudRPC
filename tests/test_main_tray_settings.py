@@ -7,6 +7,26 @@ import main
 
 
 class TrayPreferenceIntegrationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_duplicate_bridge_exits_without_competing_for_discord(self):
+        with patch.object(main, "start_bridge_server", side_effect=main.BridgeStartError()), \
+             patch.object(main, "probe_bridge", return_value="bridge"), \
+             patch.object(main, "report_bridge_start_error") as report, \
+             patch.object(main, "SoundCloudTray") as tray, \
+             patch.object(main, "discord_rpc") as discord:
+            await main.main()
+        report.assert_not_called()
+        tray.assert_not_called()
+        discord.connect.assert_not_called()
+
+    async def test_unrelated_port_conflict_is_reported(self):
+        with patch.object(main, "start_bridge_server", side_effect=main.BridgeStartError()), \
+             patch.object(main, "probe_bridge", return_value="other"), \
+             patch.object(main, "report_bridge_start_error") as report, \
+             patch.object(main, "SoundCloudTray") as tray:
+            await main.main()
+        report.assert_called_once()
+        tray.assert_not_called()
+
     async def test_idle_preference_changes_apply_without_restart(self):
         updates = []
 

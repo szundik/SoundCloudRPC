@@ -1,11 +1,13 @@
 import logging
 import math
+import socket
 import threading
 import time
 from typing import Any
 
 from flask import Flask, jsonify, request
 from flask_cors import CORS
+from werkzeug.serving import ThreadedWSGIServer
 
 
 app = Flask(__name__)
@@ -179,28 +181,45 @@ def get_current_song_data(
         return _current_song.copy()
 
 
-def start_bridge_server() -> threading.Thread:
+class BridgeStartError(RuntimeError):
+    """The local bridge could not reserve its listening port."""
+
+
+class ExclusiveBridgeServer(ThreadedWSGIServer):
+    def server_bind(self):
+        # Windows SO_REUSEADDR can permit multiple processes to bind the same
+        # address. Request exclusive ownership before the listener is bound.
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            self.allow_reuse_address = False
+        super().server_bind()
+
+
+def start_bridge_server(host: str = "127.0.0.1", port: int = 8765):
+    # Bind before starting the background thread. Flask's app.run() exits only
+    # the worker thread on a bind failure, otherwise leaving a broken app up.
+    try:
+        server = ExclusiveBridgeServer(host, port, app)
+    except (OSError, SystemExit) as error:
+        raise BridgeStartError(f"Unable to start bridge on {host}:{port}") from error
 
     thread = threading.Thread(
-        target=app.run,
-        kwargs={
-            "host": "127.0.0.1",
-            "port": 8765,
-            "debug": False,
-            "use_reloader": False,
-        },
+        target=server.serve_forever,
         daemon=True,
         name="SoundCloudBridge",
     )
-
-    thread.start()
+    try:
+        thread.start()
+    except BaseException:
+        server.server_close()
+        raise
 
     print(
         "🌉 SoundCloud bridge elindult: "
-        "127.0.0.1:8765"
+        f"{host}:{server.port}"
     )
 
-    return thread
+    return server
 
 
 if __name__ == "__main__":

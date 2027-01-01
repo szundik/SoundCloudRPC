@@ -20,7 +20,8 @@ for _stream in (sys.stdout, sys.stderr):
         except (OSError, ValueError):
             pass
 
-from bridge_server import start_bridge_server
+from bridge_server import BridgeStartError, start_bridge_server
+from bridge_probe import probe_bridge
 import asyncio
 import time
 import threading
@@ -85,8 +86,36 @@ async def prefetch_lyrics(song: Song) -> None:
         print(f"⚠️ Lyrics előtöltési hiba: {error}")
 
 
+def report_bridge_start_error() -> None:
+    message = "A SoundCloud RPC helyi hídja nem indítható. Ellenőrizd, hogy a 8765-ös portot használja-e másik alkalmazás."
+    print(message)
+    root = None
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+        root = tk.Tk()
+        root.withdraw()
+        messagebox.showerror("SoundCloud RPC", message, parent=root)
+    except Exception:
+        pass
+    finally:
+        if root is not None:
+            root.destroy()
+
+
 async def main() -> None:
-    start_bridge_server()
+    try:
+        server = start_bridge_server()
+    except BridgeStartError:
+        # A previous compatible instance already owns the bridge and Discord
+        # presence. Exit quietly without starting a competing tray process.
+        try:
+            existing = probe_bridge() == "bridge"
+        except OSError:
+            existing = False
+        if not existing:
+            report_bridge_start_error()
+        return
     print("🎵 SoundCloud RPC elindult...")
     print("🔎 Várakozás Firefox médiára...\n")
 
@@ -103,10 +132,9 @@ async def main() -> None:
     exit_requested = threading.Event()
     tray = SoundCloudTray(open_lyrics, on_exit=exit_requested.set)
 
-    # Első Discord-csatlakozási kísérlet.
-    await discord_rpc.connect()
-
     try:
+        # Első Discord-csatlakozási kísérlet.
+        await discord_rpc.connect()
         while not exit_requested.is_set():
             try:
                 song = await get_current_song()
@@ -198,6 +226,11 @@ async def main() -> None:
             await discord_rpc.clear()
         except Exception as error:
             print(f"⚠️ RPC törlési hiba: {error}")
+        finally:
+            try:
+                await asyncio.to_thread(server.shutdown)
+            finally:
+                server.server_close()
 
 
 if __name__ == "__main__":

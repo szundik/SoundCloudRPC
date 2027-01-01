@@ -63,6 +63,7 @@ The fullscreen waveform can animate during playback. When a compatible bridge an
 - **Discord status is missing:** open Discord and allow a moment for the app to reconnect.
 - **Lyrics are missing:** try the search again from settings. Some tracks do not have lyrics available through LRCLIB.
 - **The app cannot connect:** check whether another application is already using local port `8765`.
+- **A second bridge does not start:** the existing SoundCloud bridge remains in charge. If an unrelated program owns port `8765`, the app reports the conflict instead of starting a nonfunctional copy.
 
 ## Development checks
 

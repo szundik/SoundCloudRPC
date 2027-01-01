@@ -78,3 +78,8 @@
 - Initialize the startup switch from the actual bridge shortcut and reject a missing Windows APPDATA directory instead of targeting a relative path.
 - Align Windows installer shortcut names with the app and recognize the earlier spaced name when checking or changing startup.
 - Test both Windows startup shortcuts and their targets during an isolated silent installer run.
+
+## Bridge startup and shutdown
+- Reserve the local bridge port before starting the background worker and use exclusive binding on Windows.
+- Exit a duplicate bridge without disturbing the existing instance; report conflicts with unrelated programs.
+- Shut down and close the local server when the bridge exits.

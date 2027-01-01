@@ -1,4 +1,6 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from contextlib import redirect_stderr
+import io
 import socket
 import os
 from pathlib import Path
@@ -10,9 +12,42 @@ import threading
 import unittest
 
 from bridge_probe import probe_bridge
+from bridge_server import BridgeStartError, start_bridge_server
 
 
 class BridgeProbeTests(unittest.TestCase):
+    def test_bridge_binds_before_starting_and_releases_port(self):
+        server = start_bridge_server(port=0)
+        port = server.port
+        try:
+            self.assertEqual(probe_bridge(port), "bridge")
+            with redirect_stderr(io.StringIO()):
+                with self.assertRaises(BridgeStartError):
+                    start_bridge_server(port=port)
+        finally:
+            server.shutdown()
+            server.server_close()
+        self.assertEqual(probe_bridge(port), "free")
+        restarted = start_bridge_server(port=port)
+        try:
+            self.assertEqual(probe_bridge(port), "bridge")
+        finally:
+            restarted.shutdown()
+            restarted.server_close()
+
+    def test_existing_reusable_listener_is_not_replaced(self):
+        with socket.socket() as listener:
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            port = listener.getsockname()[1]
+            with redirect_stderr(io.StringIO()):
+                with self.assertRaises(BridgeStartError):
+                    start_bridge_server(port=port)
+            # The original listener is still the port owner.
+            with socket.create_connection(("127.0.0.1", port), timeout=1):
+                pass
+
     def test_existing_bridge_and_unrelated_services(self):
         class Handler(BaseHTTPRequestHandler):
             status, body = 404, b'{"ok":false,"song":null}'
