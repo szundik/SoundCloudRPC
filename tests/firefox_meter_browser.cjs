@@ -8,6 +8,13 @@ const {firefox} = require('playwright');
     try {
         const page = await browser.newPage();
         await page.setContent('<button id="start">Start</button><audio id="test-audio" muted></audio>');
+        await page.evaluate(() => {
+            window.fixtureContexts = [];
+            const OriginalAudioContext = window.AudioContext;
+            window.AudioContext = class extends OriginalAudioContext {
+                constructor(...args) { super(...args); window.fixtureContexts.push(this); }
+            };
+        });
         await page.addScriptTag({path: path.join(__dirname, '../firefox-extension/level_meter.js')});
         await page.evaluate(() => {
             document.querySelector('#start').addEventListener('click', async () => {
@@ -45,7 +52,9 @@ const {firefox} = require('playwright');
         } catch (error) {
             console.error('Media diagnostics:', await page.evaluate(() => {
                 const audio = document.querySelector('#test-audio');
-                return {paused: audio.paused, muted: audio.muted, currentTime: audio.currentTime,
+                let captureTracks = [];
+                try { captureTracks = audio.mozCaptureStream().getAudioTracks().map(t => ({state: t.readyState, muted: t.muted, enabled: t.enabled})); } catch (_) {}
+                return {contexts: window.fixtureContexts.map(c => c.state), captureTracks, paused: audio.paused, muted: audio.muted, currentTime: audio.currentTime,
                     readyState: audio.readyState, captureStream: typeof audio.captureStream,
                     mozCaptureStream: typeof audio.mozCaptureStream, levels: soundCloudLevelMeter.read()};
             }));
