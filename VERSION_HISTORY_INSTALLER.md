@@ -75,3 +75,4 @@
 ## Optional persistent tray
 - Add a setting to keep the tray icon and Quit action available during pauses or while waiting for media; changes take effect without restarting the bridge.
 - Make settings switches reachable with Tab and operable with Space or Enter.
+- Initialize the startup switch from the actual bridge shortcut and reject a missing Windows APPDATA directory instead of targeting a relative path.

@@ -106,10 +106,26 @@ def save_settings(settings):
             temporary_path.unlink(missing_ok=True)
 
 
-def set_startup_shortcut(enabled):
+def _startup_shortcut_path():
     if sys.platform.startswith("linux"):
         config_root = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
-        shortcut = config_root / "autostart" / "soundcloud-rpc.desktop"
+        return config_root / "autostart" / "soundcloud-rpc.desktop"
+    appdata = os.environ.get("APPDATA")
+    if not appdata:
+        raise OSError("APPDATA is not available")
+    return Path(appdata) / "Microsoft/Windows/Start Menu/Programs/Startup/SoundCloudRPC.lnk"
+
+
+def startup_shortcut_exists():
+    try:
+        return _startup_shortcut_path().is_file()
+    except OSError:
+        return False
+
+
+def set_startup_shortcut(enabled):
+    shortcut = _startup_shortcut_path()
+    if sys.platform.startswith("linux"):
         if not enabled:
             shortcut.unlink(missing_ok=True)
             return
@@ -128,10 +144,6 @@ def set_startup_shortcut(enabled):
             encoding="utf-8",
         )
         return
-    startup = Path(os.environ.get("APPDATA", "")) / (
-        "Microsoft/Windows/Start Menu/Programs/Startup"
-    )
-    shortcut = startup / "SoundCloudRPC.lnk"
     if not enabled:
         shortcut.unlink(missing_ok=True)
         return
@@ -1109,6 +1121,7 @@ class LyricsWindow:
         self.track_workers = ThreadPoolExecutor(
             max_workers=4, thread_name_prefix="LyricsTrack",
         )
+        self.settings["launch_at_login"] = startup_shortcut_exists()
         self.startup_setting = tk.BooleanVar(
             master=self.root,
             value=self.settings["launch_at_login"],

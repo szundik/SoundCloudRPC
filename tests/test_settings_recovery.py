@@ -1,7 +1,9 @@
 """Settings survive invalid files and interrupted replacement."""
 
 import json
+import os
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -10,6 +12,23 @@ import lyrics
 
 
 class SettingsRecoveryTests(unittest.TestCase):
+    def test_startup_indicator_uses_actual_shortcut(self):
+        variable = "XDG_CONFIG_HOME" if sys.platform.startswith("linux") else "APPDATA"
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.dict(os.environ, {variable: directory}):
+            path = lyrics._startup_shortcut_path()
+            self.assertFalse(lyrics.startup_shortcut_exists())
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("example", encoding="utf-8")
+            self.assertTrue(lyrics.startup_shortcut_exists())
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows APPDATA behavior")
+    def test_missing_appdata_does_not_target_a_relative_path(self):
+        with patch.dict(os.environ, {"APPDATA": ""}):
+            self.assertFalse(lyrics.startup_shortcut_exists())
+            with self.assertRaises(OSError):
+                lyrics.set_startup_shortcut(True)
+
     def test_invalid_files_and_invalid_values_use_defaults(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "settings.json"
