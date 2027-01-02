@@ -12,6 +12,11 @@ from models import Song
 
 
 class NotificationArtworkTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        settings = patch.object(main, "load_settings", return_value={"notifications": True})
+        settings.start()
+        self.addCleanup(settings.stop)
+
     async def test_real_background_cover_download_reaches_notification(self):
         song = Song("Title", "Artist", "SoundCloud", True)
         snapshot = {"title": "Title", "artist": "Artist", "playing": True, "artwork": "https://example.test/cover.jpg"}
@@ -69,3 +74,14 @@ class NotificationArtworkTests(unittest.IsolatedAsyncioTestCase):
              patch.object(main, "notify") as notify:
             await main.send_notification(song)
             notify.assert_called_once_with(song)
+
+    async def test_disabling_notifications_cancels_pending_delivery(self):
+        song = Song("Title", "Artist", "SoundCloud", True)
+        ready = Song("Title", "Artist", "SoundCloud", True, Path("cover.jpg"))
+        snapshot = {"title": "Title", "artist": "Artist", "artwork": "https://example.test/cover.jpg"}
+        with patch.object(main, "get_current_song_data", return_value=snapshot), \
+             patch.object(main, "get_current_song", new=AsyncMock(return_value=ready)), \
+             patch.object(main, "load_settings", return_value={"notifications": False}), \
+             patch.object(main, "notify") as notify:
+            await main.send_notification(song)
+            notify.assert_not_called()

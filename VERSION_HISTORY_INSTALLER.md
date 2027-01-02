@@ -1,5 +1,8 @@
 # Installer release preparation
 
+## Notification preference
+- Add a setting to turn track notifications on or off; changes apply without restarting the bridge.
+
 ## Notification artwork
 - Briefly wait for a new track's cover in the background and skip a delayed notification if playback has moved to another track.
 

@@ -83,7 +83,9 @@ async def send_notification(song: Song) -> None:
                 if remaining <= 0:
                     break
                 await asyncio.sleep(min(NOTIFICATION_ARTWORK_POLL_SECONDS, remaining))
-        await asyncio.to_thread(notify, song)
+        # A user can disable notifications while cover art is still loading.
+        if load_settings()["notifications"]:
+            await asyncio.to_thread(notify, song)
     except Exception as error:
         print(f"⚠️ Értesítési hiba: {error}")
 
@@ -161,7 +163,8 @@ async def main() -> None:
                 song = await get_current_song()
                 # The lyrics UI writes this shared setting; pick up changes
                 # while the bridge is running, including when playback is idle.
-                tray.update(song, always_visible=load_settings()["tray_always_visible"])
+                settings = load_settings()
+                tray.update(song, always_visible=settings["tray_always_visible"])
 
                 # Nincs aktív média.
                 if song is None:
@@ -199,12 +202,10 @@ async def main() -> None:
                         lyrics_tasks.add(lyrics_task)
                         lyrics_task.add_done_callback(lyrics_tasks.discard)
 
-                    task = asyncio.create_task(
-                        send_notification(song)
-                    )
-
-                    notification_tasks.add(task)
-                    task.add_done_callback(notification_tasks.discard)
+                    if settings.get("notifications", True):
+                        task = asyncio.create_task(send_notification(song))
+                        notification_tasks.add(task)
+                        task.add_done_callback(notification_tasks.discard)
 
                     last_song_id = song_id
 

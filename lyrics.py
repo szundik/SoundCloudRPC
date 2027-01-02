@@ -59,6 +59,7 @@ _SETTINGS_DEFAULTS = {
     "wave_animation": True,
     "fullscreen_topmost": True,
     "tray_always_visible": False,
+    "notifications": True,
     "check_updates": True,
     "claude_version": True,
 }
@@ -1163,6 +1164,7 @@ class LyricsWindow:
         self.tray_always_visible = tk.BooleanVar(
             master=self.root, value=self.settings["tray_always_visible"],
         )
+        self.notifications_enabled = tk.BooleanVar(master=self.root, value=self.settings["notifications"])
         self.check_updates = tk.BooleanVar(master=self.root, value=self.settings["check_updates"])
         self.update_busy = False
         self.claude_version = tk.BooleanVar(
@@ -1404,6 +1406,11 @@ class LyricsWindow:
             self.media_controls, self._toggle_media_control,
         )
         self._add_setting_row(
+            self.settings_body, "Értesítés új számnál",
+            "Asztali értesítés a lejátszott számról.",
+            self.notifications_enabled, self._persist_settings,
+        )
+        self._add_setting_row(
             self.settings_body, "Átlátszó lebegő miniablak",
             "Csak a borító és az árnyékos szöveg látszik.",
             self.floating_transparent, self._toggle_floating_transparency,
@@ -1479,6 +1486,7 @@ class LyricsWindow:
         self.wave_animation.trace_add("write", self._refresh_setting_checks)
         self.fullscreen_topmost.trace_add("write", self._refresh_setting_checks)
         self.tray_always_visible.trace_add("write", self._refresh_setting_checks)
+        self.notifications_enabled.trace_add("write", self._refresh_setting_checks)
         self.check_updates.trace_add("write", self._refresh_setting_checks)
         self.startup_setting.trace_add("write", self._refresh_setting_checks)
         self.claude_version.trace_add("write", self._refresh_setting_checks)
@@ -1810,6 +1818,7 @@ class LyricsWindow:
         self.settings["wave_animation"] = self.wave_animation.get()
         self.settings["fullscreen_topmost"] = self.fullscreen_topmost.get()
         self.settings["tray_always_visible"] = self.tray_always_visible.get()
+        self.settings["notifications"] = self.notifications_enabled.get()
         self.settings["check_updates"] = self.check_updates.get()
         self.settings["claude_version"] = self.claude_version.get()
         try:

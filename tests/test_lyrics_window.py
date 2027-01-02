@@ -86,6 +86,9 @@ class LyricsWindowTests(unittest.TestCase):
                     window.tray_always_visible.set(True)
                     window._persist_settings()
                     self.assertIs(save.call_args.args[0]["tray_always_visible"], True)
+                    window.notifications_enabled.set(False)
+                    window._persist_settings()
+                    self.assertIs(save.call_args.args[0]["notifications"], False)
 
                 def wait_for_mode(mode):
                     deadline = time.monotonic() + 5
