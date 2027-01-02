@@ -1,5 +1,8 @@
 # Installer release preparation
 
+## Cover cache isolation
+- Keep separate artwork files per image URL so later tracks cannot replace the cover used by an earlier notification or cache entry.
+
 ## Windows shortcut icon refresh
 - Point Lyrics shortcuts explicitly at the embedded icon so Windows can resolve it reliably.
 

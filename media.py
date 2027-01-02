@@ -1,7 +1,9 @@
 import asyncio
+import hashlib
 import os
 from pathlib import Path
 import sys
+import tempfile
 import threading
 import time
 from typing import Optional
@@ -16,7 +18,6 @@ CACHE_DIR = (
     Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "SoundCloudRPC" / "covers"
     if sys.platform.startswith("linux") else BASE_DIR / "cache"
 )
-COVER_PATH = CACHE_DIR / "cover.jpg"
 _cover_lock = threading.Lock()
 _last_cover_url = None
 _last_cover_attempt = 0.0
@@ -46,9 +47,20 @@ def _download_cover(url: str) -> Optional[Path]:
             image = fetch_best_cover(url, timeout=5)
             if image is None:
                 return None
-            image.save(COVER_PATH, format="JPEG", quality=95, subsampling=0)
-            _last_cover_path = COVER_PATH
-            return COVER_PATH
+            # A Song may be used later by notifications and artwork caching.
+            # Give each URL its own path, so a later download cannot change it.
+            cover_path = CACHE_DIR / (hashlib.sha256(url.encode("utf-8")).hexdigest() + ".jpg")
+            temporary_path = None
+            try:
+                with tempfile.NamedTemporaryFile(dir=CACHE_DIR, prefix=".cover-", suffix=".tmp", delete=False) as temporary:
+                    temporary_path = Path(temporary.name)
+                    image.save(temporary, format="JPEG", quality=95, subsampling=0)
+                os.replace(temporary_path, cover_path)
+            finally:
+                if temporary_path is not None:
+                    temporary_path.unlink(missing_ok=True)
+            _last_cover_path = cover_path
+            return cover_path
 
         except Exception as error:
             print(f"⚠️ Borítókép letöltési hiba: {error}")
