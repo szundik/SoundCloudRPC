@@ -60,6 +60,7 @@ _SETTINGS_DEFAULTS = {
     "fullscreen_topmost": True,
     "tray_always_visible": False,
     "notifications": True,
+    "artwork_colors": True,
     "check_updates": True,
     "claude_version": True,
 }
@@ -1194,6 +1195,7 @@ class LyricsWindow:
             master=self.root, value=self.settings["tray_always_visible"],
         )
         self.notifications_enabled = tk.BooleanVar(master=self.root, value=self.settings["notifications"])
+        self.artwork_colors = tk.BooleanVar(master=self.root, value=self.settings["artwork_colors"])
         self.check_updates = tk.BooleanVar(master=self.root, value=self.settings["check_updates"])
         self.update_busy = False
         self.claude_version = tk.BooleanVar(
@@ -1414,10 +1416,11 @@ class LyricsWindow:
         self.root.bind("<Configure>", self._resize_settings_panel, add="+")
         for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
             self.root.bind_all(sequence, self._scroll_settings, add="+")
-        tk.Label(
+        self.settings_heading = tk.Label(
             self.settings_body, text="BEÁLLÍTÁSOK", bg=c["panel"],
             fg=c["accent"], font=("Segoe UI", 9, "bold"),
-        ).pack(anchor="w", pady=(0, 4))
+        )
+        self.settings_heading.pack(anchor="w", pady=(0, 4))
         self.setting_rows = []
         self._add_setting_row(
             self.settings_body, "Indítás bejelentkezéskor",
@@ -1448,6 +1451,11 @@ class LyricsWindow:
             self.settings_body, "Finom animációk",
             "Sorváltáskor és a kezelőfelületen animációkat használ.",
             self.animations_enabled, self._toggle_animations,
+        )
+        self._add_setting_row(
+            self.settings_body, "Színek a borító alapján",
+            "A felület és a kiemelés színe követi a borítót.",
+            self.artwork_colors, self._toggle_artwork_colors,
         )
         self._add_setting_row(
             self.settings_body, "Hullám animáció",
@@ -1516,6 +1524,7 @@ class LyricsWindow:
         self.fullscreen_topmost.trace_add("write", self._refresh_setting_checks)
         self.tray_always_visible.trace_add("write", self._refresh_setting_checks)
         self.notifications_enabled.trace_add("write", self._refresh_setting_checks)
+        self.artwork_colors.trace_add("write", self._refresh_setting_checks)
         self.check_updates.trace_add("write", self._refresh_setting_checks)
         self.startup_setting.trace_add("write", self._refresh_setting_checks)
         self.claude_version.trace_add("write", self._refresh_setting_checks)
@@ -1848,6 +1857,7 @@ class LyricsWindow:
         self.settings["fullscreen_topmost"] = self.fullscreen_topmost.get()
         self.settings["tray_always_visible"] = self.tray_always_visible.get()
         self.settings["notifications"] = self.notifications_enabled.get()
+        self.settings["artwork_colors"] = self.artwork_colors.get()
         self.settings["check_updates"] = self.check_updates.get()
         self.settings["claude_version"] = self.claude_version.get()
         try:
@@ -1992,6 +2002,27 @@ class LyricsWindow:
         if self.overlay is not None:
             self.overlay.set_transparent(self.floating_transparent.get())
 
+    def _toggle_artwork_colors(self):
+        self._persist_settings()
+        for job in self.animation_jobs:
+            try:
+                self.root.after_cancel(job)
+            except self.tk.TclError:
+                pass
+        self.animation_jobs.clear()
+        artwork = self.artwork if self.artwork_colors.get() else None
+        self._apply_palette(self.palette_for_image(artwork))
+        self._refresh_status()
+        if self.fullscreen_view is not None:
+            view = self.fullscreen_view
+            view.update_track(view.title, view.artist, view.artwork, view.position,
+                              view.duration, view.remaining, view.progress, view.playing,
+                              self.colors, view.lyrics, view.lyric_focus_target, view.audio_levels)
+        if self.overlay is not None:
+            overlay = self.overlay
+            overlay.update_track(overlay.title, overlay.artist, self.artwork, overlay.remaining,
+                                 overlay.lyrics, overlay.active_slot, self.colors, overlay.progress_target)
+
     def _toggle_fullscreen_topmost(self):
         self._persist_settings()
         if self.fullscreen_view is not None:
@@ -2110,6 +2141,7 @@ class LyricsWindow:
                 self.root.after_cancel(job)
             except Exception:
                 pass
+
         self.animation_jobs.clear()
         self.progress_state["ratio"] = 0.0
         self.progress_state["target"] = 0.0
@@ -2132,7 +2164,7 @@ class LyricsWindow:
         self.empty_cover.image = None
         self.art_photo = None
         self.large_art_photo = None
-        self._apply_palette(self.palette_for_image(cached_artwork))
+        self._apply_palette(self.palette_for_image(cached_artwork if self.artwork_colors.get() else None))
         self._set_cover_image()
         self._set_track_header()
         self._show_loading()
@@ -2308,7 +2340,7 @@ class LyricsWindow:
                     if result is not None:
                         self.artwork = result
                         if palette:
-                            self._apply_palette(palette)
+                            self._apply_palette(palette if self.artwork_colors.get() else self.palette_for_image(None))
                     self._set_cover_image()
                     if self.mode == "empty":
                         self._display_lyrics(
@@ -2382,6 +2414,7 @@ class LyricsWindow:
         self.settings_panel.configure(bg=palette["background"])
         self.settings_canvas.configure(bg=palette["panel"])
         self.settings_body.configure(bg=palette["panel"])
+        self.settings_heading.configure(bg=palette["panel"], fg=palette["accent"])
         self.action_section.configure(bg=palette["panel"])
         self.action_separator.configure(bg=palette["muted"])
         self.action_section_label.configure(
@@ -2429,6 +2462,10 @@ class LyricsWindow:
                 activebackground=palette["accent"],
                 activeforeground=palette["accent_text"],
             )
+        if hasattr(self, "update_button"):
+            self.update_button.configure(bg=palette["panel"], fg=palette["foreground"],
+                                         activebackground=palette["accent"],
+                                         activeforeground=palette["accent_text"])
         if (getattr(self, "mode", None) == "synced"
                 and getattr(self, "last_line", None) is not None):
             self._render_current_line(self.last_line)

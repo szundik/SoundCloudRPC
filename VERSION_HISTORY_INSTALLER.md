@@ -1,5 +1,8 @@
 # Installer release preparation
 
+## Artwork colour preference
+- Add a setting for choosing between artwork-derived colours and a consistent default palette.
+
 ## Artwork resource limits
 - Limit cover download size and decoded image dimensions, while trying smaller variants when an image is too large.
 

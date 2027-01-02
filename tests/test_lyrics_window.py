@@ -8,10 +8,57 @@ from unittest.mock import MagicMock, patch
 
 import bridge_server
 import lyrics
+from PIL import Image
 from werkzeug.serving import make_server
 
 
 class LyricsWindowTests(unittest.TestCase):
+    def test_artwork_colour_preference_updates_all_views_and_survives_cover_arrival(self):
+        original_tk = tk.Tk
+        def hidden_root(*args, **kwargs):
+            root = original_tk(*args, **kwargs)
+            root.withdraw()
+            return root
+        with patch.object(tk, "Tk", side_effect=hidden_root), \
+             patch.object(lyrics, "load_settings", return_value=dict(lyrics._SETTINGS_DEFAULTS)), \
+             patch.object(lyrics, "save_settings") as save, \
+             patch.object(lyrics, "set_soundcloud_window_icon"), \
+             patch.object(lyrics.LyricsWindow, "_start_track_load"):
+            window = lyrics.LyricsWindow("Artist", "Title")
+            try:
+                red = Image.new("RGB", (40, 40), "red")
+                coloured = window.palette_for_image(red)
+                neutral = window.palette_for_image(None)
+                self.assertNotEqual(coloured, neutral)
+                window.artwork = red
+                window._apply_palette(coloured)
+                view = MagicMock()
+                view.title, view.artist, view.artwork = "Title", "Artist", red
+                view.position = view.duration = view.remaining = view.progress = 0
+                view.playing, view.lyrics, view.lyric_focus_target, view.audio_levels = False, [], 0, None
+                overlay = MagicMock()
+                overlay.title, overlay.artist = "Title", "Artist"
+                overlay.remaining, overlay.lyrics, overlay.active_slot, overlay.progress_target = 0, [], 0, 0
+                window.fullscreen_view, window.overlay = view, overlay
+                window.artwork_colors.set(False)
+                window._toggle_artwork_colors()
+                self.assertEqual(window.colors, neutral)
+                self.assertFalse(save.call_args.args[0]["artwork_colors"])
+                self.assertEqual(view.update_track.call_args.args[8], neutral)
+                self.assertEqual(overlay.update_track.call_args.args[6], neutral)
+                window.fullscreen_view = window.overlay = None
+                window.result_queue.put((window.request_id, "cover", red, coloured))
+                window._drain_results()
+                self.assertEqual(window.colors, neutral)
+                window.artwork_colors.set(True)
+                window._toggle_artwork_colors()
+                self.assertEqual(window.colors, coloured)
+            finally:
+                window.fullscreen_view = window.overlay = None
+                for job in window.root.tk.call("after", "info"):
+                    window.root.after_cancel(job)
+                window._close()
+
     def test_fullscreen_progress_reuses_visible_wave_items(self):
         root = tk.Tk()
         root.withdraw()
