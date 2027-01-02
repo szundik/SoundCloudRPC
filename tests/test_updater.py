@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 
 import requests
 import updater
+import lyrics
 
 
 def release(tag="v0.2.2", data=b"installer"):
@@ -81,3 +82,16 @@ class UpdaterTests(unittest.TestCase):
         session.get.side_effect = requests.Timeout()
         with self.assertRaises(requests.Timeout):
             updater.check_for_update(session)
+
+    def test_ui_requires_confirmation_before_download_and_handles_failures(self):
+        window = Mock()
+        update = {"version": "v0.2.2", "page": "https://github.com/szundik/SoundCloudRPC/releases/tag/v0.2.2", "installer": {"url": "x", "sha256": "y"}}
+        with patch("tkinter.messagebox.askyesno", return_value=False), \
+             patch.object(lyrics.threading, "Thread") as thread:
+            lyrics.LyricsWindow._handle_update_result(window, "update_check", update, (True, None))
+            thread.assert_not_called()
+        with patch("tkinter.messagebox.showerror") as error, \
+             patch.object(lyrics.subprocess, "Popen") as launch:
+            lyrics.LyricsWindow._handle_update_result(window, "update_download", None, "digest mismatch")
+            error.assert_called_once()
+            launch.assert_not_called()

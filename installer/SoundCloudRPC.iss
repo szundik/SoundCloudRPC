@@ -67,8 +67,7 @@ begin
     if not RegQueryStringValue(HKCU, Key, 'DisplayVersion', PreviousVersion) then
       PreviousVersion := '?';
     Log('SoundCloud RPC existing installation detected: ' + PreviousVersion);
-    WizardForm.WelcomeLabel2.Caption := FmtMessage(CustomMessage('UpdateWelcome'),
-      [PreviousVersion, PreviousLocation]);
+    WizardForm.WelcomeLabel2.Caption := FmtMessage(CustomMessage('UpdateWelcome'), [PreviousVersion, PreviousLocation]);
   end;
 end;
 
