@@ -59,6 +59,17 @@ jobs:
             $expected = (Resolve-Path (Join-Path $testDir $entry.target)).Path
             if ($target -ne $expected) { throw "Unexpected startup target for $($entry.name): $target" }
           }
+          Set-Content (Join-Path $testDir 'preserve-user-file.txt') 'keep me'
+          Set-Content (Join-Path $testDir 'README.md') 'old version'
+          $updateLog = Join-Path $env:RUNNER_TEMP 'soundcloud-update-test.log'
+          $p = Start-Process -FilePath $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/LOG=$updateLog") -Wait -PassThru
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+          if (-not (Select-String -Path $updateLog -SimpleMatch 'SoundCloud RPC existing installation detected:')) { throw 'Existing installation was not detected' }
+          if ((Get-Content (Join-Path $testDir 'preserve-user-file.txt') -Raw).Trim() -ne 'keep me') { throw 'Update lost user file' }
+          if ((Get-Content (Join-Path $testDir 'README.md') -Raw).Trim() -eq 'old version') { throw 'Update did not replace app files' }
+          foreach ($name in @('SoundCloudRPC.lnk','SoundCloudLyrics.lnk')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $startup $name))) { throw "Update removed startup shortcut: $name" }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-setup

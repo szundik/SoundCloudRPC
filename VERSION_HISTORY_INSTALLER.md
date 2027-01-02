@@ -1,5 +1,9 @@
 # Installer release preparation
 
+## Windows update wizard and stable-release checks
+- The installer detects an existing installation and offers an update while keeping user settings.
+- The Windows Lyrics app checks official stable releases at startup and can download and verify an update after confirmation.
+
 ## Windows executable icon
 - Embed the SoundCloud RPC icon in both Windows executables and the installer, replacing the default PyInstaller icon.
 

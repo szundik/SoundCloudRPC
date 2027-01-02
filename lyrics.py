@@ -20,6 +20,7 @@ import threading
 import time
 import queue
 import shutil
+import webbrowser
 
 # PyInstaller windowed builds have no console streams.  Keep startup logging
 # harmless when Lyrics.exe is launched without command-line arguments.
@@ -35,6 +36,7 @@ import requests
 from PIL import Image, ImageDraw, ImageFilter, ImageOps, ImageTk
 
 from artwork import fetch_best_cover
+import updater
 
 
 BRIDGE_URL = "http://127.0.0.1:8765/now-playing"
@@ -57,6 +59,7 @@ _SETTINGS_DEFAULTS = {
     "wave_animation": True,
     "fullscreen_topmost": True,
     "tray_always_visible": False,
+    "check_updates": True,
     "claude_version": True,
 }
 
@@ -1113,6 +1116,8 @@ class LyricsWindow:
         self.tray_always_visible = tk.BooleanVar(
             master=self.root, value=self.settings["tray_always_visible"],
         )
+        self.check_updates = tk.BooleanVar(master=self.root, value=self.settings["check_updates"])
+        self.update_busy = False
         self.claude_version = tk.BooleanVar(
             master=self.root, value=self.settings["claude_version"],
         )
@@ -1153,6 +1158,8 @@ class LyricsWindow:
         self._start_track_load(artist, title)
         self.root.after(120, self._drain_results)
         self.root.after(240, self._poll_player)
+        if sys.platform == "win32" and getattr(sys, "frozen", False) and self.check_updates.get():
+            self.root.after(5000, lambda: self._check_for_update(manual=False))
 
     @staticmethod
     def palette_for_image(image):
@@ -1374,6 +1381,16 @@ class LyricsWindow:
             "Szünetben és várakozáskor is elérhető marad a Kilépés.",
             self.tray_always_visible, self._persist_settings,
         )
+        if sys.platform == "win32":
+            self._add_setting_row(
+                self.settings_body, "Frissítések keresése indításkor",
+                "A hivatalos GitHub-kiadások között keres új verziót.",
+                self.check_updates, self._persist_settings,
+            )
+            self.update_button = self._make_action_button(
+                self.settings_body, "Frissítés keresése", lambda: self._check_for_update(manual=True),
+            )
+            self.update_button.pack(anchor="w", padx=8, pady=(4, 8))
         self.action_section = tk.Frame(self.settings_body, bg=c["panel"])
         self.action_section.pack(fill="x", pady=(10, 0))
         self.action_separator = tk.Frame(self.action_section, bg=c["muted"], height=1)
@@ -1415,6 +1432,7 @@ class LyricsWindow:
         self.wave_animation.trace_add("write", self._refresh_setting_checks)
         self.fullscreen_topmost.trace_add("write", self._refresh_setting_checks)
         self.tray_always_visible.trace_add("write", self._refresh_setting_checks)
+        self.check_updates.trace_add("write", self._refresh_setting_checks)
         self.startup_setting.trace_add("write", self._refresh_setting_checks)
         self.claude_version.trace_add("write", self._refresh_setting_checks)
 
@@ -1745,6 +1763,7 @@ class LyricsWindow:
         self.settings["wave_animation"] = self.wave_animation.get()
         self.settings["fullscreen_topmost"] = self.fullscreen_topmost.get()
         self.settings["tray_always_visible"] = self.tray_always_visible.get()
+        self.settings["check_updates"] = self.check_updates.get()
         self.settings["claude_version"] = self.claude_version.get()
         try:
             save_settings(self.settings)
@@ -2123,12 +2142,67 @@ class LyricsWindow:
         except Exception:
             return None, None
 
+    def _check_for_update(self, manual=False):
+        if self.closed or self.update_busy or (not manual and not self.check_updates.get()):
+            return
+        self.update_busy = True
+
+        def worker():
+            try:
+                self.result_queue.put((None, "update_check", updater.check_for_update(), (manual, None)))
+            except Exception as error:
+                self.result_queue.put((None, "update_check", None, (manual, str(error))))
+
+        threading.Thread(target=worker, daemon=True, name="UpdateCheck").start()
+
+    def _handle_update_result(self, kind, result, detail):
+        from tkinter import messagebox
+        if kind == "update_check":
+            self.update_busy = False
+            manual, error = detail
+            if error:
+                if manual:
+                    messagebox.showerror("Frissítés", "Nem sikerült ellenőrizni a frissítéseket. Próbáld újra később.", parent=self.root)
+                return
+            if result is None:
+                if manual:
+                    messagebox.showinfo("Frissítés", "Nincs újabb stabil verzió.", parent=self.root)
+                return
+            if result["installer"] is None:
+                if messagebox.askyesno("Frissítés", f"Elérhető a {result['version']} verzió. Megnyitod a hivatalos kiadási oldalt?", parent=self.root):
+                    webbrowser.open(result["page"])
+                return
+            if not messagebox.askyesno("Frissítés", f"Elérhető a {result['version']} verzió. Letöltöd és elindítod a telepítőjét?", parent=self.root):
+                return
+            self.update_busy = True
+
+            def download():
+                try:
+                    path = updater.download_installer(result["installer"])
+                    self.result_queue.put((None, "update_download", path, None))
+                except Exception as error:
+                    self.result_queue.put((None, "update_download", None, str(error)))
+
+            threading.Thread(target=download, daemon=True, name="UpdateDownload").start()
+        else:
+            self.update_busy = False
+            if detail:
+                messagebox.showerror("Frissítés", "A telepítő letöltése vagy ellenőrzése nem sikerült.", parent=self.root)
+                return
+            try:
+                subprocess.Popen([str(result)], close_fds=True)
+            except OSError:
+                messagebox.showerror("Frissítés", "A telepítőt nem sikerült elindítani.", parent=self.root)
+
     def _drain_results(self):
         if self.closed:
             return
         try:
             while True:
                 request_id, kind, result, palette = self.result_queue.get_nowait()
+                if kind in ("update_check", "update_download"):
+                    self._handle_update_result(kind, result, palette)
+                    continue
                 if kind == "player":
                     try:
                         self._update_player_state(result)

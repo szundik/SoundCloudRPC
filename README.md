@@ -55,6 +55,8 @@ Use the settings button in the lyrics window for display options and actions. `F
 
 The optional **Always show tray icon** setting keeps the tray menu and its Quit action available during pauses or while waiting for a track. The bridge picks up changes without restarting.
 
+On Windows, the installed Lyrics app checks for newer stable GitHub releases at startup. You can turn this off or check manually in settings. If a release has an installer with a GitHub SHA-256 digest, the app offers to download, verify, and launch it after confirmation; otherwise it offers the official release page. Preview releases are not installed automatically. The installer recognizes existing installations and keeps personal settings.
+
 The fullscreen waveform can animate during playback. When a compatible bridge and browser extension provide live aggregate audio levels, its bars respond to those levels; otherwise it uses a decorative animation. The level meter is local-only, does not use a microphone or record audio, and is unavailable when Firefox blocks capture of DRM-protected media, and can also be unavailable due to other browser restrictions. The bundled signed 1.0.9 extension provides the level meter when Firefox permits capture. The waveform animation can be disabled in settings.
 
 ## Troubleshooting

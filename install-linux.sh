@@ -23,7 +23,7 @@ fi
 mkdir -p "$INSTALL_DIR" "$APPLICATIONS_DIR"
 python3 -m venv "$INSTALL_DIR/.venv"
 "$INSTALL_DIR/.venv/bin/python" -m pip install -r "$SOURCE_DIR/requirements.txt"
-for file in artwork.py bridge_probe.py bridge_server.py discord_rpc.py lyrics.py main.py media.py models.py notifier.py tray.py requirements.txt; do
+for file in artwork.py bridge_probe.py bridge_server.py discord_rpc.py lyrics.py main.py media.py models.py notifier.py tray.py updater.py requirements.txt; do
     cp -- "$SOURCE_DIR/$file" "$INSTALL_DIR/$file"
 done
 cp -- "$SOURCE_DIR/soundcloud-rpc.svg" "$INSTALL_DIR/soundcloud-rpc.svg"
