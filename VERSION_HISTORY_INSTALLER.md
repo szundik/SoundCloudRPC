@@ -1,5 +1,8 @@
 # Installer release preparation
 
+## Artwork resource limits
+- Limit cover download size and decoded image dimensions, while trying smaller variants when an image is too large.
+
 ## Lyrics cache recovery
 - Ignore malformed cache entries and expire broken timestamps without discarding usable lyrics.
 
