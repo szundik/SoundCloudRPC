@@ -1,5 +1,8 @@
 # Installer release preparation
 
+## Windows shortcut icon refresh
+- Point Lyrics shortcuts explicitly at the embedded icon so Windows can resolve it reliably.
+
 ## Windows large window icon
 - Supply multiple icon sizes and set both Windows window icons on the Tk taskbar wrapper.
 

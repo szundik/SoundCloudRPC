@@ -52,6 +52,10 @@ jobs:
           foreach ($item in @('AppSoundCloud/AppSoundCloud.exe','Lyrics/Lyrics.exe','firefox-extension/soundcloud-rpc-bridge-1.0.9-signed.xpi')) { if (-not (Test-Path (Join-Path $testDir $item))) { throw "Missing $item" } }
           $startup = [Environment]::GetFolderPath('Startup')
           $shell = New-Object -ComObject WScript.Shell
+          $startMenu = [Environment]::GetFolderPath('Programs')
+          $lyricsLink = $shell.CreateShortcut((Join-Path $startMenu 'SoundCloud RPC\SoundCloud Lyrics.lnk'))
+          $expectedIcon = (Resolve-Path (Join-Path $testDir 'Lyrics/Lyrics.exe')).Path
+          if ($lyricsLink.IconLocation -ne "$expectedIcon,0") { throw "Unexpected Lyrics shortcut icon: $($lyricsLink.IconLocation)" }
           foreach ($entry in @(@{name='SoundCloudRPC.lnk'; target='AppSoundCloud/AppSoundCloud.exe'}, @{name='SoundCloudLyrics.lnk'; target='Lyrics/Lyrics.exe'})) {
             $shortcut = Join-Path $startup $entry.name
             if (-not (Test-Path -LiteralPath $shortcut)) { throw "Missing startup shortcut: $($entry.name)" }
