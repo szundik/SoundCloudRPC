@@ -1,5 +1,8 @@
 # Installer release preparation
 
+## Windows executable icon
+- Embed the SoundCloud RPC icon in both Windows executables and the installer, replacing the default PyInstaller icon.
+
 ## Tray menu refresh
 - Refresh cached tray menus when song availability changes, so Lyrics can be opened after playback starts.
 

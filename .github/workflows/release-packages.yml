@@ -24,6 +24,24 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\SoundCloudRPC.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify executable icons
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $expectedIcon = [System.Drawing.Icon]::new((Resolve-Path 'soundcloud-rpc.ico').Path, 32, 32)
+          $expected = $expectedIcon.ToBitmap()
+          foreach ($file in @('installer-build/Lyrics/Lyrics.exe', 'installer-build/AppSoundCloud/AppSoundCloud.exe')) {
+            $actualIcon = [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path $file).Path)
+            $actual = $actualIcon.ToBitmap()
+            if ($actual.Width -ne $expected.Width -or $actual.Height -ne $expected.Height) { throw "Unexpected icon size in $file" }
+            for ($y = 0; $y -lt $expected.Height; $y++) {
+              for ($x = 0; $x -lt $expected.Width; $x++) {
+                if ($actual.GetPixel($x, $y).ToArgb() -ne $expected.GetPixel($x, $y).ToArgb()) { throw "Wrong executable icon in $file" }
+              }
+            }
+            $actual.Dispose(); $actualIcon.Dispose()
+          }
+          $expected.Dispose(); $expectedIcon.Dispose()
       - name: Test silent installation in temporary directory
         shell: pwsh
         run: |
