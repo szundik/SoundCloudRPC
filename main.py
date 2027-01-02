@@ -20,7 +20,7 @@ for _stream in (sys.stdout, sys.stderr):
         except (OSError, ValueError):
             pass
 
-from bridge_server import BridgeStartError, start_bridge_server
+from bridge_server import BridgeStartError, get_current_song_data, start_bridge_server
 from bridge_probe import probe_bridge
 import asyncio
 import time
@@ -47,6 +47,8 @@ from lyrics import (
 
 POLL_INTERVAL = 1.0
 PRESENCE_REFRESH_SECONDS = 30.0
+NOTIFICATION_ARTWORK_WAIT_SECONDS = 2.5
+NOTIFICATION_ARTWORK_POLL_SECONDS = 0.2
 
 
 def should_refresh_presence(state, previous, now, last_success, retry_after):
@@ -57,11 +59,30 @@ def should_refresh_presence(state, previous, now, last_success, retry_after):
 
 
 async def send_notification(song: Song) -> None:
-    """
-    Külön szálon futtatja a Windows értesítést,
-    így nem állítja meg a Discord RPC-t.
-    """
+    """Briefly wait for cover art without blocking playback updates."""
     try:
+        if song.cover_path is None:
+            deadline = time.monotonic() + NOTIFICATION_ARTWORK_WAIT_SECONDS
+            while True:
+                snapshot = get_current_song_data(max_age_seconds=10)
+                if snapshot is None:
+                    return
+                title = str(snapshot.get("title", "")).strip()
+                artist = str(snapshot.get("artist", "")).strip() or "Unknown artist"
+                if (title, artist) != song.id():
+                    return
+                if not str(snapshot.get("artwork", "")).strip():
+                    break
+                current = await get_current_song()
+                if current is None or current.id() != song.id():
+                    return
+                if current.cover_path is not None:
+                    song = current
+                    break
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                await asyncio.sleep(min(NOTIFICATION_ARTWORK_POLL_SECONDS, remaining))
         await asyncio.to_thread(notify, song)
     except Exception as error:
         print(f"⚠️ Értesítési hiba: {error}")

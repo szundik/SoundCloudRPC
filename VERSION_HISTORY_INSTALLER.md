@@ -1,5 +1,8 @@
 # Installer release preparation
 
+## Notification artwork
+- Briefly wait for a new track's cover in the background and skip a delayed notification if playback has moved to another track.
+
 ## Cover cache isolation
 - Keep separate artwork files per image URL so later tracks cannot replace the cover used by an earlier notification or cache entry.
 
