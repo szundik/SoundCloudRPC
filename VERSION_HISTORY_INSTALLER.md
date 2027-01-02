@@ -1,5 +1,8 @@
 # Installer release preparation
 
+## Lyrics cache recovery
+- Ignore malformed cache entries and expire broken timestamps without discarding usable lyrics.
+
 ## Notification preference
 - Add a setting to turn track notifications on or off; changes apply without restarting the bridge.
 

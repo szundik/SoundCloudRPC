@@ -1,6 +1,8 @@
 """Regression checks for playback state and lyrics caching."""
 
 import tempfile
+import json
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -27,6 +29,30 @@ class BridgeTests(unittest.TestCase):
 
 
 class LyricsCacheTests(unittest.TestCase):
+    def test_damaged_entries_do_not_block_valid_lyrics_or_future_saves(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "cache.json"
+            def key(title):
+                return lyrics._lyrics_cache_key("Artist", title)
+            entries = {
+                key("Good"): {"status": "ready", "updated": "bad", "result": {"plain": "Example"}},
+                key("Broken pending"): {"status": "pending", "updated": "not a timestamp"},
+                key("NaN pending"): {"status": "pending", "updated": "NaN"},
+                key("Future pending"): {"status": "pending", "updated": time.time() + 86400},
+                key("Broken miss"): {"status": "ready", "updated": None, "result": None},
+                key("Broken result"): {"status": "ready", "updated": time.time(), "result": ["not a lyric result"]},
+                key("Broken text"): {"status": "ready", "updated": time.time(), "result": {"synced": 5}},
+            }
+            path.write_text(json.dumps(entries), encoding="utf-8")
+            with patch.object(lyrics, "_lyrics_cache_path", return_value=path):
+                self.assertEqual(lyrics.load_lyrics_cache("Artist", "Good"), (True, {"plain": "Example"}))
+                for title in ("Broken pending", "NaN pending", "Future pending", "Broken miss", "Broken result", "Broken text"):
+                    self.assertEqual(lyrics.load_lyrics_cache("Artist", title), (False, None))
+                self.assertTrue(lyrics.mark_lyrics_cache_pending("Artist", "Broken pending"))
+                lyrics.save_lyrics_cache("Artist", "New", {"plain": "New example"})
+                self.assertEqual(lyrics.load_lyrics_cache("Artist", "Good"), (True, {"plain": "Example"}))
+                self.assertEqual(lyrics.load_lyrics_cache("Artist", "New"), (True, {"plain": "New example"}))
+
     def test_service_errors_are_not_treated_as_missing_lyrics(self):
         for status, unavailable in ((404, False), (403, True)):
             lyrics._LRCLIB_STATE.unavailable = False

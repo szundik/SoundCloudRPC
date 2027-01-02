@@ -254,9 +254,38 @@ def _read_lyrics_cache():
     try:
         with _lyrics_cache_path().open("r", encoding="utf-8") as cache_file:
             data = json.load(cache_file)
-        return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
         return {}
+    if not isinstance(data, dict):
+        return {}
+    now = time.time()
+    normalized = {}
+    for key, entry in data.items():
+        if not isinstance(entry, dict) or entry.get("status") not in ("pending", "ready"):
+            continue
+        result = entry.get("result")
+        if entry["status"] == "ready":
+            if "result" not in entry:
+                continue
+            if result is not None:
+                if not isinstance(result, dict):
+                    continue
+                texts = (result.get("plain"), result.get("synced"))
+                if any(value is not None and not isinstance(value, str) for value in texts):
+                    continue
+                if not any(value and value.strip() for value in texts):
+                    continue
+        try:
+            updated = float(entry.get("updated", 0))
+        except (TypeError, ValueError, OverflowError):
+            updated = 0.0
+        if not math.isfinite(updated) or updated < 0 or updated > now + 300:
+            updated = 0.0
+        # A usable lyric remains valuable even if its timestamp was damaged.
+        if updated == 0 and entry["status"] == "ready" and result is not None:
+            updated = now
+        normalized[key] = {**entry, "updated": updated}
+    return normalized
 
 
 @contextmanager
