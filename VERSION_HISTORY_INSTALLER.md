@@ -1,5 +1,8 @@
 # Installer release preparation
 
+## Windows taskbar identity
+- Give the Lyrics process and shortcuts a matching Windows taskbar identity so the shell can associate its own icon with the window.
+
 ## Windows update wizard and stable-release checks
 - The installer detects an existing installation and offers an update while keeping user settings.
 - The Windows Lyrics app checks official stable releases at startup and can download and verify an update after confirmation.

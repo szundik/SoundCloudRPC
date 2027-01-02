@@ -897,6 +897,21 @@ def set_soundcloud_window_icon(root):
         pass
 
 
+def set_windows_app_identity():
+    """Give Windows a stable identity for the Lyrics taskbar button."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        result = ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+            "Szundik.SoundCloudRPC.Lyrics.Desktop"
+        )
+        if result != 0:
+            print(f"Windows taskbar identity could not be set: {result}")
+    except (AttributeError, OSError) as error:
+        print(f"Windows taskbar identity could not be set: {error}")
+
+
 def parse_synced_lyrics(lyrics):
     """LRC sorokat bont időbélyeghez tartozó szövegsorokra.
 
@@ -3666,6 +3681,7 @@ def _acquire_single_instance():
 
 
 def main():
+    set_windows_app_identity()
     if not _acquire_single_instance():
         return
     if len(sys.argv) >= 3:
