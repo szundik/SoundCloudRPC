@@ -882,19 +882,51 @@ def get_lyrics(artist, title, verbose=True):
 
 def set_soundcloud_window_icon(root):
     """A Lyrics ablak és a tálca azonos SoundCloud ikont használjon."""
-    image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    image = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
-    draw.ellipse((1, 1, 63, 63), fill=(255, 85, 0, 255))
-    draw.ellipse((13, 26, 42, 50), fill="white")
-    draw.ellipse((27, 18, 51, 50), fill="white")
-    draw.rectangle((13, 38, 51, 50), fill="white")
-    icon_path = Path(tempfile.gettempdir()) / "soundcloud_rpc_tray.ico"
-    image.save(icon_path, format="ICO", sizes=[(32, 32)])
+    draw.ellipse((4, 4, 252, 252), fill=(255, 85, 0, 255))
+    draw.ellipse((52, 104, 168, 200), fill="white")
+    draw.ellipse((108, 72, 204, 200), fill="white")
+    draw.rectangle((52, 152, 204, 200), fill="white")
+    icon_path = Path(tempfile.gettempdir()) / f"soundcloud_rpc_icon_{os.getpid()}.ico"
+    image.save(icon_path, format="ICO", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
     try:
         root.iconbitmap(str(icon_path))
         root.iconbitmap(default=str(icon_path))
-    except Exception:
-        pass
+        if sys.platform == "win32":
+            _set_windows_window_icons(root, icon_path)
+    except Exception as error:
+        print(f"Window icon could not be set: {error}")
+
+
+def _set_windows_window_icons(root, icon_path):
+    """Set both icon sizes on Tk's native window and its taskbar wrapper."""
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32
+    user32.LoadImageW.argtypes = [wintypes.HINSTANCE, wintypes.LPCWSTR, wintypes.UINT,
+                                  ctypes.c_int, ctypes.c_int, wintypes.UINT]
+    user32.LoadImageW.restype = wintypes.HANDLE
+    user32.GetParent.argtypes = [wintypes.HWND]
+    user32.GetParent.restype = wintypes.HWND
+    user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    user32.SendMessageW.restype = wintypes.LPARAM
+    root.update_idletasks()
+    child = root.winfo_id()
+    wrapper = user32.GetParent(child)
+    handles = []
+    for kind, width_metric, height_metric in ((0, 49, 50), (1, 11, 12)):
+        icon = user32.LoadImageW(None, str(icon_path), 1,
+                                 user32.GetSystemMetrics(width_metric),
+                                 user32.GetSystemMetrics(height_metric), 0x10)
+        if not icon:
+            raise OSError("Could not load Windows window icon")
+        handles.append(icon)
+        for hwnd in (child, wrapper):
+            if hwnd:
+                user32.SendMessageW(hwnd, 0x80, kind, icon)
+    root._soundcloud_icon_handles = handles
 
 
 def set_windows_app_identity():

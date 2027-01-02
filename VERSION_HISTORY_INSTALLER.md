@@ -1,5 +1,8 @@
 # Installer release preparation
 
+## Windows large window icon
+- Supply multiple icon sizes and set both Windows window icons on the Tk taskbar wrapper.
+
 ## Windows taskbar identity
 - Give the Lyrics process and shortcuts a matching Windows taskbar identity so the shell can associate its own icon with the window.
 
